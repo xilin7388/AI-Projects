@@ -7,6 +7,7 @@ Personal repository for AI agent skills, tools, workflows, and experiments.
 | Project | Description | Docs | Skill / Entrypoint |
 | :--- | :--- | :--- | :--- |
 | **`xi-retitle`** | Antigravity conversation retitler skill (`/xi-retitle`) — 2–4 word Title Case titles with a leading emoji and sticky locked anchor across topic pivots. | [README](./xi-retitle/README.md) · [HANDOFF](./xi-retitle/HANDOFF.md) · [REFERENCES](./xi-retitle/REFERENCES.md) | [`.agents/skills/xi-retitle/SKILL.md`](./.agents/skills/xi-retitle/SKILL.md) |
+| **`antigravity-toolkit`** | Portable Antigravity slash-command coaching rule, 118-plugin Marketplace audit, and live-verified 5-vertical Build-vs-Borrow GitHub research (Travel, Food, Logistics, Jobs, Consumer Products). | [README](./antigravity-toolkit/README.md) · [HANDOFF](./antigravity-toolkit/HANDOFF.md) · [REFERENCES](./antigravity-toolkit/REFERENCES.md) · [Master Guide](./antigravity-toolkit/research/MASTER_BUILD_VS_BORROW_GUIDE.md) | [`rules/suggest_slash_commands.md`](./antigravity-toolkit/rules/suggest_slash_commands.md) |
 
 ## Repository Layout
 

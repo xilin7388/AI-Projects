@@ -33,3 +33,11 @@ yarn-error.log*
 *.log
 tmp/
 scratch/
+
+# Local caches, databases & session cookies
+*.db
+*.sqlite
+*.sqlite3
+*.duckdb
+*.duckdb.wal
+*cookies*.json
