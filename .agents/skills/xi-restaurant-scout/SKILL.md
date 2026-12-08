@@ -1,18 +1,18 @@
 ---
-name: xi-place-scout
+name: xi-restaurant-scout
 description: >-
   Discovers and vets physical places worldwide (restaurants, bars, cafes,
   bakeries, spas, hotels, golf courses, shops, and attractions) using local
   gosom/google-maps-scraper (Fast Mode, zero API key) with optional spatial
   Michelin Guide CSV tagging and walkable nearby-venue pairings (e.g., dinner
-  plus cocktail/sake bars). Use whenever the user invokes /xi-place-scout or
+  plus cocktail/sake bars). Use whenever the user invokes /xi-restaurant-scout or
   asks to find, filter, compare, or verify local restaurants, bars, cafes,
   non-Michelin neighborhood gems, or Michelin-tagged dining options with live
   ratings, review counts, opening hours, and Google Maps links. Do not use for
   flight/hotel fare pricing or automated reservation booking/sniping.
 ---
 
-# Place & Dining Scout (`/xi-place-scout`)
+# Restaurant & Place Scout (`/xi-restaurant-scout`)
 
 Fast, zero-API-key local place discovery combining **`gosom/google-maps-scraper`** (live Google ratings, review counts, addresses, websites, and day-by-day opening hours) with optional spatial tagging against the monthly-updated **`ngshiheng/michelin-my-maps`** global Michelin Guide CSV (20,000+ restaurants worldwide).
 

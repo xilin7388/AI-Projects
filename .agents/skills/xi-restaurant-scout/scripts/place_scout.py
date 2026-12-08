@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency helper for the xi-place-scout Antigravity skill.
+"""Zero-dependency helper for the xi-restaurant-scout Antigravity skill.
 
 Combines gosom/google-maps-scraper (Fast Mode) with optional spatial tagging
 against ngshiheng/michelin-my-maps (auto-refreshed monthly) and walkable
