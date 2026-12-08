@@ -27,6 +27,7 @@ from typing import Any
 
 CACHE_DIR = Path.home() / ".cache" / "antigravity-toolkit"
 MICHELIN_CSV = CACHE_DIR / "michelin_my_maps.csv"
+DEFAULT_TASTE_INDEX = Path.home() / ".gemini" / "data" / "food_taste_index.json"
 MICHELIN_RAW_URL = (
     "https://raw.githubusercontent.com/ngshiheng/michelin-my-maps/main/data/michelin_my_maps.csv"
 )
@@ -256,11 +257,78 @@ def match_michelin(place: dict[str, Any], michelin_rows: list[dict[str, Any]]) -
         if dist > 180:
             continue
         mn = norm_name(m["name"])
-        name_hit = bool(mn and pn and (mn[:5] in pn or pn[:5] in mn))
-        if name_hit or dist < 40:
+        name_hit = bool(mn and pn and (mn[:5] in pn or pn[:5] in mn or mn == pn))
+        if name_hit:
             if best is None or dist < best[0]:
                 best = (dist, m)
     return best[1] if best else None
+
+
+def load_taste_venues(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        return [v for v in doc.get("venues", []) if isinstance(v, dict)]
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def match_taste_venue(place: dict[str, Any], taste_venues: list[dict[str, Any]]) -> dict[str, Any] | None:
+    lat = float(place["latitude"])
+    lon = float(place["longitude"])
+    pn = norm_name(place.get("title") or "")
+    best: tuple[float, dict[str, Any]] | None = None
+    for v in taste_venues:
+        gm = v.get("google_maps") or {}
+        vlat, vlon = gm.get("lat"), gm.get("lon")
+        if vlat is None or vlon is None:
+            continue
+        if abs(vlat - lat) > 0.0025 or abs(vlon - lon) > 0.003:
+            continue
+        dist = haversine_m(lat, lon, float(vlat), float(vlon))
+        if dist > 160:
+            continue
+        cands = [norm_name(v.get("canonical_name") or ""), *(norm_name(r) for r in v.get("raw_names", []))]
+        name_hit = any(cn and pn and ((cn in pn or pn in cn) and min(len(cn), len(pn)) >= 4) for cn in cands)
+        if name_hit:
+            if best is None or dist < best[0]:
+                best = (dist, v)
+    return best[1] if best else None
+
+
+def find_nearby_favorite_bars(
+    lat: float, lon: float, taste_venues: list[dict[str, Any]], max_radius_m: int
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for v in taste_venues:
+        if v.get("venue_type") not in ("cocktail_bar", "rooftop_bar"):
+            continue
+        gm = v.get("google_maps") or {}
+        vlat, vlon = gm.get("lat"), gm.get("lon")
+        if vlat is None or vlon is None:
+            continue
+        dist = haversine_m(lat, lon, float(vlat), float(vlon))
+        if 10 < dist <= max_radius_m:
+            tier_label = (
+                "Tier 1" if "tier_1_cocktail" in v.get("tiers", [])
+                else ("Tier 2" if "tier_2_cocktail" in v.get("tiers", [])
+                      else ("Rooftop" if "Rooftops" in v.get("categories", []) else "Saved Bar"))
+            )
+            out.append(
+                {
+                    "title": v["canonical_name"],
+                    "tier": tier_label,
+                    "tier_weight": v.get("tier_weight", 1),
+                    "distance_m": round(dist),
+                    "walk_min": max(1, round(dist / 80.0)),
+                    "favorite_drinks": v.get("favorite_items", []),
+                    "maps_link": gm.get("maps_link") or make_maps_link(v["canonical_name"], gm.get("address", "")),
+                    "closed_on": gm.get("closed_on", []),
+                }
+            )
+    out.sort(key=lambda x: (-x["tier_weight"], x["distance_m"]))
+    return out[:3]
 
 
 def is_drinking_venue(place: dict[str, Any]) -> bool:
@@ -293,6 +361,12 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         status["michelin_rows"] = len(rows)
         status["michelin_age_days"] = round(age_days, 1)
         status["michelin_stale"] = age_days > MICHELIN_MAX_AGE_DAYS
+    status["taste_index"] = str(DEFAULT_TASTE_INDEX)
+    status["taste_index_exists"] = DEFAULT_TASTE_INDEX.is_file()
+    if DEFAULT_TASTE_INDEX.is_file():
+        t_venues = load_taste_venues(DEFAULT_TASTE_INDEX)
+        status["taste_venues_count"] = len(t_venues)
+        status["taste_venues_mapped"] = sum(1 for v in t_venues if v.get("google_maps"))
     print(json.dumps(status, indent=2))
     return 0 if binary else 2
 
@@ -348,6 +422,10 @@ def cmd_search(args: argparse.Namespace) -> int:
     michelin_rows: list[dict[str, Any]] = []
     if args.michelin in ("tag", "only"):
         michelin_rows = load_michelin_rows(force_refresh=args.refresh_michelin)
+
+    taste_venues: list[dict[str, Any]] = []
+    if not args.no_taste:
+        taste_venues = load_taste_venues(Path(args.taste_index))
 
     raw_places = run_gosom_sweep(
         binary=binary,
@@ -416,6 +494,10 @@ def cmd_search(args: argparse.Namespace) -> int:
         if args.michelin == "only" and m_match is None:
             continue
 
+        t_match = match_taste_venue(r, taste_venues) if taste_venues else None
+        if args.exclude_known and t_match is not None:
+            continue
+
         entry: dict[str, Any] = {
             "title": title,
             "category": cat,
@@ -428,6 +510,17 @@ def cmd_search(args: argparse.Namespace) -> int:
             "maps_link": make_maps_link(title, addr),
             "hours": hours_summary,
             "closed_on": closed_days,
+            "saved_favorite": (
+                {
+                    "canonical_name": t_match["canonical_name"],
+                    "tiers": t_match.get("tiers", []),
+                    "categories": t_match.get("categories", []),
+                    "tier_weight": t_match.get("tier_weight", 1),
+                    "favorite_items": t_match.get("favorite_items", []),
+                }
+                if t_match
+                else None
+            ),
             "michelin": (
                 {
                     "award": m_match["award"],
@@ -465,6 +558,9 @@ def cmd_search(args: argparse.Namespace) -> int:
             nearby.sort(key=lambda x: (-x["rating"], x["distance_m"]))
             entry["nearby_pairings"] = nearby[:3]
 
+        if args.pair_with_favorites and taste_venues:
+            entry["nearby_favorite_bars"] = find_nearby_favorite_bars(lat, lon, taste_venues, args.pair_radius)
+
         results.append(entry)
 
     # Sort: optionally prioritize Michelin-tagged spots, then Google rating & review volume
@@ -484,18 +580,26 @@ def cmd_search(args: argparse.Namespace) -> int:
 
     trimmed = results[: args.limit]
     if args.format == "markdown":
-        print(f"| Place | Category | Michelin | Google | Closed ({','.join(d.title() for d in days)}) | Nearby Pairing |")
-        print("| :--- | :--- | :--- | :--- | :--- | :--- |")
+        print(f"| Place | Category | Michelin | Saved | Google | Closed ({','.join(d.title() for d in days)}) | Nearby Pairing |")
+        print("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
         for x in trimmed:
             m_txt = f"**{x['michelin']['award']}** (`{x['michelin']['price']}`)" if x["michelin"] else "—"
+            sv = x.get("saved_favorite")
+            sv_txt = f"★ {', '.join(sv['categories'][:2])}" if sv else "New"
             cl_txt = ", ".join(x["closed_on"]) if x["closed_on"] else "Open all"
-            pair_txt = "—"
+            pair_parts: list[str] = []
+            if x.get("nearby_favorite_bars"):
+                fb = x["nearby_favorite_bars"][0]
+                d_preview = ", ".join(d["name"] for d in fb["favorite_drinks"][:2])
+                d_str = f" — *{d_preview}*" if d_preview else ""
+                pair_parts.append(f"★ **{fb['tier']}** [{fb['title']}]({fb['maps_link']}) ({fb['walk_min']}m{d_str})")
             if x.get("nearby_pairings"):
                 top_p = x["nearby_pairings"][0]
                 pcl = f" *(closed {','.join(top_p['closed_on'])})*" if top_p["closed_on"] else ""
-                pair_txt = f"[{top_p['title']}]({top_p['maps_link']}) (★{top_p['rating']}, {top_p['walk_min']}m{pcl})"
+                pair_parts.append(f"[{top_p['title']}]({top_p['maps_link']}) (★{top_p['rating']}, {top_p['walk_min']}m{pcl})")
+            pair_txt = " · ".join(pair_parts) if pair_parts else "—"
             print(
-                f"| [{x['title']}]({x['maps_link']}) | {x['category']} | {m_txt} | "
+                f"| [{x['title']}]({x['maps_link']}) | {x['category']} | {m_txt} | {sv_txt} | "
                 f"★{x['rating']} ({x['reviews']:,}) | {cl_txt} | {pair_txt} |"
             )
     else:
@@ -560,6 +664,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--pair-min-rating", type=float, default=4.5)
     s.add_argument("--pair-min-reviews", type=int, default=100)
     s.add_argument("--pair-strict-bars", action="store_true", help="Filter pairings strictly to drinking venues (excludes pure restaurants)")
+    s.add_argument("--taste-index", default=str(DEFAULT_TASTE_INDEX), help="Path to local personal taste index JSON")
+    s.add_argument("--no-taste", action="store_true", help="Disable personal taste index tagging")
+    s.add_argument("--exclude-known", action="store_true", help="Hide places already present in the personal taste index")
+    s.add_argument("--pair-with-favorites", action="store_true", help="Also surface nearby saved Tier 1/2/rooftop bars with favorite drink notes")
     s.add_argument("--sort", choices=("rating", "reviews", "michelin"), default="rating")
     s.add_argument("--format", choices=("json", "markdown"), default="json")
     s.add_argument("--limit", type=int, default=20)
