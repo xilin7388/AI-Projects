@@ -4,13 +4,14 @@ description: >-
   Discovers and vets restaurants, cocktail bars, cafes, bakeries, rooftops, and
   general physical places worldwide using local gosom/google-maps-scraper (Fast
   Mode or Web UI CSVs, zero API key), optional spatial Michelin Guide CSV
-  tagging, walkable venue pairings, personal Apple Notes Taste Profile Index,
-  parallel 60-day deep review audits via run_workflow, and automatic conversion
-  of CSV/search outputs into clean, formatted Google Sheets. Use whenever the
-  user invokes /xi-restaurant-scout, shares a google-maps-scraper CSV or Job
-  ID, or asks to find, filter, compare, audit recent reviews for, export, or
-  discover dining/bar/place options. Do not use for flight/hotel fare pricing
-  or automated reservation booking/sniping.
+  tagging, walkable venue pairings, personal Apple Notes Taste Profile Index
+  (with Taste Fit scoring against the user's saved food list), parallel 60-day
+  deep review audits via run_workflow, and automatic conversion of CSV/search
+  outputs into clean, formatted Google Sheets. Use whenever the user invokes
+  /xi-restaurant-scout, shares a google-maps-scraper CSV or Job ID, or asks to
+  find, filter, compare, audit recent reviews for, export, or discover
+  dining/bar/place options. Do not use for flight/hotel fare pricing or
+  automated reservation booking/sniping.
 ---
 
 # Restaurant & Place Scout (`/xi-restaurant-scout`)
@@ -42,6 +43,7 @@ python3 <skill-dir>/scripts/taste_index.py status
 - If `google_maps_scraper_ok` is `false`, install the prebuilt binary using `doctor`'s `install_hint` (no Go toolchain needed).
 - `michelin_my_maps.csv` auto-downloads to `~/.cache/antigravity-toolkit/michelin_my_maps.csv` and auto-refreshes if >30 days old.
 - On macOS, if `taste_index.py status` reports `"in_sync": false` (the user edited their Apple Note), run incremental sync (`python3 <skill-dir>/scripts/taste_index.py sync`) before searching so newly added restaurants/drinks are picked up immediately.
+- Whenever presenting a shortlist or comparison table in chat and the Taste Profile Index is available, run `python3 <skill-dir>/scripts/taste_index.py profile` (if not already loaded in the current session) so you can score a **`Taste Fit`** column for every recommended venue against the user's personal food list and Taste DNA.
 - On Cloud Remote Agents without Apple Notes access, load the synced private JSON mirror if present (or run `place_scout.py search --no-taste` cleanly).
 
 ## Step 1: Choose the Right Mode
@@ -154,5 +156,5 @@ python3 <skill-dir>/scripts/place_scout.py search \
 2. Whenever referencing any local file (raw CSV or cleaned `*_clean.csv`), display the **full absolute local file path** visibly in backticks alongside its clickable `file://` link.
 3. Include a clickable **Google Maps link** (`maps_link`) for **every** recommended venue and paired bar mentioned in chat.
 4. Explicitly flag **closed days** and **closing times** relevant to the user's target night(s).
-5. Clearly distinguish **Michelin-tagged**, **Saved Favorites** (with favorite drink reminders when pairing Tier 1/2 bars), and **Net-New** discoveries.
-6. Keep any exported Google Sheet, Google Doc, or shareable summary strictly topic-scoped and free of personal PII, private note dumps, or local file paths.
+5. **Include a `Taste Fit` column/assessment** in chat recommendation tables whenever the personal Taste Profile Index is available — give each venue a clear fit tier (e.g., `High / Strong / Medium / Low`) plus a concise 1-line rationale grounded in the user's Taste DNA (cuisine gravity, craft/hospitality level, vibe, or flavor profile) alongside whether it is **Michelin-tagged**, a **Saved Favorite** (with favorite drink reminders when pairing Tier 1/2 bars), or **Net-New**.
+6. Keep any exported Google Sheet, Google Doc, or shareable summary strictly topic-scoped and free of personal PII, private note dumps, or local file paths (omit personal Taste Index / Taste Fit columns from shareable Sheets unless the user explicitly asks to include them).
