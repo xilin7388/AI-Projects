@@ -506,6 +506,8 @@ def create_and_format_google_sheet(
     )
     width_overrides = {
         "place": 220,
+        "rating": 75,
+        "reviews": 85,
         "hours": 240,
         "address": 240,
         "notes": 260,
