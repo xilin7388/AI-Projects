@@ -3,14 +3,13 @@ name: xi-restaurant-scout
 description: >-
   Discovers and vets restaurants, cocktail bars, cafes, bakeries, rooftops, and
   general physical places worldwide using local gosom/google-maps-scraper (Fast
-  Mode, zero API key), optional spatial Michelin Guide CSV tagging, walkable
-  venue pairings, and the user's personal Apple Notes Taste Profile Index
-  (Tier 1/2 cocktail bars with favorite drinks + categorized favorites). Use
-  whenever the user invokes /xi-restaurant-scout or asks to find, filter,
-  compare, or discover dining/bar/place options (Michelin or non-Michelin),
-  exclude already-visited favorites, pair dinner with nearby bars, or find
-  spots similar to places they already love. Do not use for flight/hotel fare
-  pricing or automated reservation booking/sniping.
+  Mode or Web UI CSVs, zero API key), optional spatial Michelin Guide CSV
+  tagging, walkable venue pairings, personal Apple Notes Taste Profile Index,
+  and automatic conversion of CSV/search outputs into clean, formatted Google
+  Sheets. Use whenever the user invokes /xi-restaurant-scout, shares a
+  google-maps-scraper CSV or Job ID, or asks to find, filter, compare, export,
+  or discover dining/bar/place options. Do not use for flight/hotel fare pricing
+  or automated reservation booking/sniping.
 ---
 
 # Restaurant & Place Scout (`/xi-restaurant-scout`)
@@ -27,6 +26,7 @@ Works equally well for **non-Michelin searches** (cocktail bars, coffee shops, b
 Resolve paths relative to this `SKILL.md`:
 - [scripts/place_scout.py](./scripts/place_scout.py) — Google Maps Fast Mode search, Michelin tagging (`tag`/`only`/`off`), walkable pairings, and Taste Index awareness.
 - [scripts/taste_index.py](./scripts/taste_index.py) — Apple Notes parser/sync, Taste DNA summary (`profile`), and anchor-trait lookup (`similar`).
+- [scripts/export_sheet.py](./scripts/export_sheet.py) — Converts raw `google-maps-scraper` CSVs (file paths or Web UI Job IDs) or `place_scout.py search --format json` outputs into a cleaned local CSV and a formatted, readable Google Sheet via `gsheets`/`gdrive`.
 
 Both scripts use Python 3 stdlib only (zero pip dependencies) and keep all personal taste data strictly outside Git at `~/.gemini/data/food_taste_index.json`.
 
@@ -95,9 +95,41 @@ Use the returned `vibe_tags`, `flavor_drink_tags`, `food_style_tags`, and `taste
 - **Booking platforms (Resy / OpenTable / Tock):** Use `search_web` on top finalists to confirm reservation channel and party-size/lead-time realities. Never run automated reservation snipers.
 - **Deep written reviews (2–5 finalists only):** Run `google-maps-scraper` *without* `-fast-mode` and *with* `-extra-reviews` (after one-time `PLAYWRIGHT_INSTALL_ONLY=1 ~/.local/bin/google-maps-scraper`).
 
+## Step 4: Always Convert CSV / Search Outputs to a Readable Google Sheet
+
+Whenever `/xi-restaurant-scout` produces a CSV output—or whenever the user shares a raw `google-maps-scraper` CSV path or Web UI Job ID—**always** run `export_sheet.py` to generate a clean, human-readable, styled Google Sheet (frozen header & Place column, readable hours & closed days, clickable `=HYPERLINK` Google Maps and website links, filter view, and noisy raw JSON columns stripped).
+
+### From a Raw `google-maps-scraper` CSV or Web UI Job ID
+
+```bash
+python3 <skill-dir>/scripts/export_sheet.py \
+  --input <job-id-or-csv-path> \
+  --title "<Descriptive Sheet Title>" \
+  --folder-id "<AI AGY folder ID from user rules>"
+```
+
+### From a Live `place_scout.py search` Run
+
+```bash
+python3 <skill-dir>/scripts/place_scout.py search \
+  --queries "specialty coffee,matcha cafe" \
+  --geo "40.7447,-73.9485" --radius 2000 --michelin tag \
+  --format json --limit 25 \
+| python3 <skill-dir>/scripts/export_sheet.py \
+  --input - \
+  --title "<Descriptive Sheet Title>" \
+  --folder-id "<AI AGY folder ID from user rules>"
+```
+
+- **Default Drive folder:** Pass `--folder-id` using the user's **`AI AGY`** Drive folder ID from their local personal rules at runtime (or a specific Trip subfolder if the search is for a trip). Never hardcode private Drive folder IDs inside this skill or share the parent `AI AGY` folder itself.
+- **Shareable by default:** `export_sheet.py` omits personal Taste Index / Apple Notes columns by default so every Google Sheet is safe to share with friends; pass `--include-taste` only if the user explicitly wants personal saved-favorite tags inside the sheet.
+- **Dry-run mode:** Pass `--dry-run` to generate only the cleaned local CSV and preview JSON without creating a Google Sheet.
+
 ## Output Checklist
 
-1. Include a clickable **Google Maps link** (`maps_link`) for **every** recommended venue and paired bar.
-2. Explicitly flag **closed days** and **closing times** relevant to the user's target night(s).
-3. Clearly distinguish **Michelin-tagged**, **Saved Favorites** (with favorite drink reminders when pairing Tier 1/2 bars), and **Net-New** discoveries.
-4. Keep any exported Google Doc or shareable summary strictly topic-scoped and free of personal PII, private note dumps, or local file paths.
+1. Include the clickable **Google Sheet link** whenever CSV/search results are exported.
+2. Whenever referencing any local file (raw CSV or cleaned `*_clean.csv`), display the **full absolute local file path** visibly in backticks alongside its clickable `file://` link.
+3. Include a clickable **Google Maps link** (`maps_link`) for **every** recommended venue and paired bar mentioned in chat.
+4. Explicitly flag **closed days** and **closing times** relevant to the user's target night(s).
+5. Clearly distinguish **Michelin-tagged**, **Saved Favorites** (with favorite drink reminders when pairing Tier 1/2 bars), and **Net-New** discoveries.
+6. Keep any exported Google Sheet, Google Doc, or shareable summary strictly topic-scoped and free of personal PII, private note dumps, or local file paths.
