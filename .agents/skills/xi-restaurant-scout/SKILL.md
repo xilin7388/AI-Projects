@@ -5,10 +5,11 @@ description: >-
   general physical places worldwide using local gosom/google-maps-scraper (Fast
   Mode or Web UI CSVs, zero API key), optional spatial Michelin Guide CSV
   tagging, walkable venue pairings, personal Apple Notes Taste Profile Index,
-  and automatic conversion of CSV/search outputs into clean, formatted Google
-  Sheets. Use whenever the user invokes /xi-restaurant-scout, shares a
-  google-maps-scraper CSV or Job ID, or asks to find, filter, compare, export,
-  or discover dining/bar/place options. Do not use for flight/hotel fare pricing
+  parallel 60-day deep review audits via run_workflow, and automatic conversion
+  of CSV/search outputs into clean, formatted Google Sheets. Use whenever the
+  user invokes /xi-restaurant-scout, shares a google-maps-scraper CSV or Job
+  ID, or asks to find, filter, compare, audit recent reviews for, export, or
+  discover dining/bar/place options. Do not use for flight/hotel fare pricing
   or automated reservation booking/sniping.
 ---
 
@@ -27,8 +28,9 @@ Resolve paths relative to this `SKILL.md`:
 - [scripts/place_scout.py](./scripts/place_scout.py) — Google Maps Fast Mode search, Michelin tagging (`tag`/`only`/`off`), walkable pairings, and Taste Index awareness.
 - [scripts/taste_index.py](./scripts/taste_index.py) — Apple Notes parser/sync, Taste DNA summary (`profile`), and anchor-trait lookup (`similar`).
 - [scripts/export_sheet.py](./scripts/export_sheet.py) — Converts raw `google-maps-scraper` CSVs (file paths or Web UI Job IDs) or `place_scout.py search --format json` outputs into a cleaned local CSV and a formatted, readable Google Sheet via `gsheets`/`gdrive`.
+- [scripts/review_audit_workflow.py](./scripts/review_audit_workflow.py) — Reusable `run_workflow` script that fans out 2–4 parallel `browser` agents (`model="flash"`) to audit >5 chronological reviews (default: last 60 days, sorted by **Newest**) for Fast Mode finalists, returning N-day star averages, deltas vs. overall rating, star histograms, and recurring praise/complaints/dishes.
 
-Both scripts use Python 3 stdlib only (zero pip dependencies) and keep all personal taste data strictly outside Git at `~/.gemini/data/food_taste_index.json`.
+All scripts use Python 3 stdlib only (zero pip dependencies) and keep all personal taste data strictly outside Git at `~/.gemini/data/food_taste_index.json`.
 
 ## Step 0: Preflight & Taste Freshness Check
 
@@ -52,6 +54,7 @@ python3 <skill-dir>/scripts/taste_index.py status
 | **Michelin-focused dining** | `--michelin only` *(or `michelin` subcommand)* | Filters strictly to Michelin Guide entries (offline CSV or live Google-enriched). |
 | **Non-Michelin / general places** *(bars, cafes, bakeries, rooftops, spas, golf, hotels)* | `--michelin off` | Skips Michelin CSV completely for clean, fast place discovery. |
 | **"Find spots like X / matching my taste"** | Run `taste_index.py profile` or `taste_index.py similar --query "<anchor>"` first | Extracts the anchor's vibe/flavor/cuisine DNA, then uses those traits to query and rank candidates (works in NYC or any travel city worldwide). |
+| **Deep / recent review audit** *(last 30/60/90 days, review sentiment, must-order dishes, or reviews as an output)* | Stage 1: `place_scout.py search` (Fast Mode) → Stage 2: `run_workflow` with `scripts/review_audit_workflow.py` | Discovers candidates in Fast Mode first, then fans out 2–4 parallel `browser` workers on the top 5–15 finalists to pull chronological **Newest** reviews beyond `gosom`'s 5-review anonymous cap. |
 
 ## Step 2: Run the Search
 
@@ -90,10 +93,30 @@ python3 <skill-dir>/scripts/taste_index.py profile
 
 Use the returned `vibe_tags`, `flavor_drink_tags`, `food_style_tags`, and `taste_dna` to craft targeted `place_scout.py search` queries and score/explain *why* each new candidate matches the user's palate.
 
-## Step 3: Optional Booking Check & Deep Written Reviews
+## Step 3: Optional Booking Check & 60-Day Deep Review Audit (`run_workflow`)
 
 - **Booking platforms (Resy / OpenTable / Tock):** Use `search_web` on top finalists to confirm reservation channel and party-size/lead-time realities. Never run automated reservation snipers.
-- **Deep written reviews (2–5 finalists only):** Run `google-maps-scraper` *without* `-fast-mode` and *with* `-extra-reviews` (after one-time `PLAYWRIGHT_INSTALL_ONLY=1 ~/.local/bin/google-maps-scraper`).
+- **Why `gosom` Fast Mode stays the default:** Google Maps caps anonymous (logged-out) `google-maps-scraper` sessions at **5 "Most Relevant" reviews per venue** (no "Sort by Newest" or pagination). Keep `place_scout.py` (Fast Mode) as Stage 1 for fast, zero-token bulk discovery of overall ratings, review counts, hours, and addresses.
+- **Triggering the 60-day deep review audit (`run_workflow`):** Whenever the user's prompt asks for **recent/dated reviews** (e.g., *"last 60 days"*, *"recent ratings"*, *"has quality dropped recently?"*) or asks for **written review synthesis as an output** (star breakdown, praise/complaints, must-order dishes across >5 reviews):
+  1. Run Stage 1 (`place_scout.py search --format json`) in **Fast Mode** to narrow down to the **top 5–15 finalists**.
+  2. Call `run_workflow` with `ScriptPath: "<skill-dir>/scripts/review_audit_workflow.py"` and `Args`:
+     ```json
+     {
+       "venues": [
+         {
+           "name": "Example Restaurant",
+           "maps_url": "https://www.google.com/maps/search/?api=1&query=...",
+           "category": "Korean BBQ",
+           "overall_rating": 4.6,
+           "total_reviews": 1850
+         }
+       ],
+       "days": 60,
+       "max_workers": 3,
+       "max_reviews_per_venue": 60
+     }
+     ```
+  3. **Concurrency & auth guardrails:** Keep `max_workers` between **2 and 4** (clamped automatically to `<=4`) to avoid Google Maps rate limits/CAPTCHAs. Because workflow agents cannot pause to prompt for login, Google Maps should already be permitted/signed-in in the browser; if `auth_limited: true` is returned, report that clearly instead of guessing 60-day stats.
 
 ## Step 4: Always Convert CSV / Search Outputs to a Readable Google Sheet
 
