@@ -24,7 +24,7 @@ Expected `Args` dict:
     "end_date": "2026-12-22",            # YYYY-MM-DD (inclusive)
     "party_size": 2,                     # int
     "meal_period": "dinner",             # dinner | lunch | brunch | all
-    "seating_filter": "dining_table_only", # dining_table_only | any | counter_ok | outdoor_ok
+    "seating_filter": "all_labeled",     # all_labeled (default) | dining_table_only | counter_ok | outdoor_ok
     "prime_start": "18:00",              # 24h HH:MM, default 18:00
     "prime_end": "20:30",                # 24h HH:MM, default 20:30
     "max_workers": 3                     # clamped to 1..4
@@ -44,7 +44,7 @@ if not start_date or not end_date:
 
 party_size = int(args.get("party_size", 2))
 meal_period = str(args.get("meal_period", "dinner")).lower()
-seating_filter = str(args.get("seating_filter", "dining_table_only")).lower()
+seating_filter = str(args.get("seating_filter", "all_labeled")).lower()
 prime_start = str(args.get("prime_start", "18:00"))
 prime_end = str(args.get("prime_end", "20:30"))
 max_workers = max(1, min(4, int(args.get("max_workers", 3))))
@@ -172,6 +172,7 @@ Search parameters:
 - Meal period: {meal_period} (for dinner, include slots at 5:00 PM or later)
 - Prime-time window: {prime_start} to {prime_end} (24h local time)
 - Seating preference: {seating_filter}
+  - If 'all_labeled' (default): mark matches_seating_filter=true for BOTH dining tables AND bar/counter seating, and always preserve the exact seating_type label so bar seating can be explicitly called out in the final output.
   - If 'dining_table_only': mark matches_seating_filter=true ONLY for seated dining tables (e.g., Dining Room, Main Dining, Cellar, Indoor Window Table) and false for Bar, Bar Counter, Bar Seating, Counter, Lounge.
   - Still record all open slots with their exact platform seating_type label so nothing is missed.
 

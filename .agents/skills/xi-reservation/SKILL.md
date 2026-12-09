@@ -41,7 +41,7 @@ Before launching any browser workers, confirm all required parameters. **Never i
 - **Party size:** Ask via `ask_question` if omitted.
 - **Meal period:** Dinner (default if implied, or confirm when a venue serves lunch/brunch).
 - **Prime-time window:** Default **6:00 PM – 8:30 PM** for dinner (overridable if the user specifies another window). Always highlight prime-time openings first while still listing early (e.g., 5:00 PM) and late (e.g., 9:00 PM+) slots in the full table.
-- **Seating preference:** Confirm or honor exact preference (`dining table only` excludes `Bar`, `Bar Counter`, `Bar Seating`, `Lounge`; allow `Chef's Counter` only if the user says counter/omakase is okay).
+- **Seating preference:** Default to **all seating, explicitly labeled** (`all_labeled`) — always show both **dining tables** (`Dining Room`, `Main Dining`, `Cellar`, `Indoor Window`) **and** **bar/counter seating** (`Bar Counter`, `Bar Seating`, `Chef's Counter`) by default, **clearly calling out bar seating** (e.g., `DR:` vs. `Bar:` or separate columns) so the user can weigh table vs. bar trade-offs at a glance. Exclude bar/counter slots *only* when the user explicitly requests `dining table only`.
 
 ### Taste Index Freshness Check (macOS)
 
@@ -146,7 +146,7 @@ Choose the orchestration mode based on venue count:
   "end_date": "2026-12-22",
   "party_size": 2,
   "meal_period": "dinner",
-  "seating_filter": "dining_table_only",
+  "seating_filter": "all_labeled",
   "prime_start": "18:00",
   "prime_end": "20:30",
   "max_workers": 3
@@ -177,11 +177,11 @@ Present results cleanly in this order:
    - **Taste Fit:** `High / Strong / Medium / Low` + concise 1-line rationale grounded in `dining_dna`, 60-day review signal, & menu/vibe (plus watch-outs)
    - **Payment / Cancel Policy:** `No CC` / `CC on File ($X/pp <24h)` / `Deposit` / `Prepaid` + any mandatory food/tasting-menu rules
    - **Card / Perks Flag (brief):** Note if Resy (Amex Global Dining Access / Resy credit eligible) or 4x dining card applies when helpful.
-3. **Full Date-by-Date Availability Matrix (Filtered to Requested Seating Type):**
+3. **Full Date-by-Date Availability Matrix:**
    Columns: `Date` | `<Venue 1>` | `<Venue 2>` | ... | `Calendar Obligations` (private chat only).
    - Bold prime-time slots (default **6:00 PM – 8:30 PM**).
-   - Clearly label seating sub-sections when multiple dining table types exist (e.g., `Dining Room` vs. `Cellar`).
-   - Mark `Closed` or `None (bar only)` explicitly.
+   - **Include bar/counter seating by default and explicitly call it out** (e.g., clearly label `DR:` / `Cellar:` vs. `Bar:`, or split into dedicated columns) — hide bar slots only when the user explicitly asked for `dining table only`.
+   - Mark `Closed` or `None` explicitly.
 4. **Sold-Out Fallbacks (if applicable):**
    For venues with zero prime-time tables, list release cadence + walk-in / bar policy in 1 concise bullet.
 5. **No bar pairings:** Do not add cocktail bar recommendations unless the user explicitly asks.
