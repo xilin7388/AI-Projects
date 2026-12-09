@@ -6,18 +6,20 @@ description: >-
   TableCheck), extracts exact seating types and payment/deposit/cancellation
   terms (No CC, CC on file, Deposit, Prepaid), vets every candidate against the
   user's personal Taste Profile Index and Michelin Guide data ("would I actually
-  want to eat here?"), and overlays personal Google Calendar obligations in
-  private chat so the user can weigh schedule trade-offs. Use whenever the user
-  invokes /xi-reservation or asks to check, compare, or vet restaurant
-  reservation availability across one or more venues. Never auto-books,
-  submits payment details, runs reservation snipers, or bypasses CAPTCHAs.
+  want to eat here?"), runs a 60-day Google Maps recent review & rating audit
+  (via xi-restaurant-scout's review_audit_workflow.py), and overlays personal
+  Google Calendar obligations in private chat so the user can weigh schedule
+  trade-offs. Use whenever the user invokes /xi-reservation or asks to check,
+  compare, or vet restaurant reservation availability across one or more
+  venues. Never auto-books, submits payment details, runs reservation snipers,
+  or bypasses CAPTCHAs.
 ---
 
 # Multi-Restaurant Reservation & Taste Vetting (`/xi-reservation`)
 
 Fast, parallel, read-only restaurant reservation lookup that answers **both** questions in one pass:
 1. **Can I get a good table on my terms?** — Live availability across Resy, OpenTable, Tock, SevenRooms, and TableCheck for the exact date window, party size, meal period, and seating type (e.g., `dining table only`), plus **cost/deposit/cancellation policy** (`No CC`, `CC on File`, `Deposit`, `Prepaid`) and sold-out release/walk-in intelligence.
-2. **Would I actually want to eat here?** — Cross-checks every candidate against the user's personal Taste Profile Index (`~/.gemini/data/food_taste_index.json`, synced by `/xi-restaurant-scout`) and Michelin Guide CSV (`~/.cache/antigravity-toolkit/michelin_my_maps.csv`), plus a quick menu/vibe check, to assign a grounded **`Taste Fit`** tier and rationale.
+2. **Would I actually want to eat here?** — Cross-checks every candidate against the user's personal Taste Profile Index (`~/.gemini/data/food_taste_index.json`, synced by `/xi-restaurant-scout`) and Michelin Guide CSV (`~/.cache/antigravity-toolkit/michelin_my_maps.csv`), runs a **last-60-day Google Maps review & rating audit** (reusing `/xi-restaurant-scout`'s `review_audit_workflow.py` for 60-day star averages, delta vs. overall rating, recent complaints/praise, and notable dishes), and assigns a grounded **`Taste Fit`** tier and rationale.
 
 **Strict scope:** Dining reservations & personal dining fit only. **Do not include cocktail bar pairings** unless the user explicitly asks for bars.
 
@@ -26,6 +28,7 @@ Fast, parallel, read-only restaurant reservation lookup that answers **both** qu
 Resolve paths relative to this `SKILL.md`:
 - [scripts/taste_matcher.py](./scripts/taste_matcher.py) — Zero-dependency Python 3 helper that matches candidate restaurant names against `~/.gemini/data/food_taste_index.json` (Saved status, categories, tiers, favorite items) and `~/.cache/antigravity-toolkit/michelin_my_maps.csv` (Stars, Bib Gourmand, Selected), and outputs the user's distilled `dining_dna` for `Taste Fit` scoring.
 - [scripts/reservation_check_workflow.py](./scripts/reservation_check_workflow.py) — Reusable `run_workflow` script for **4+ restaurants** that fans out 2–4 capped parallel `browser` workers (`model="flash"`) with a strict JSON output schema (slots, exact seating labels, payment/deposit/cancel policy, and release cadence).
+- **Reused from `/xi-restaurant-scout`:** [../xi-restaurant-scout/scripts/review_audit_workflow.py](../xi-restaurant-scout/scripts/review_audit_workflow.py) — Reusable `run_workflow` script that fans out 2–4 parallel `browser` workers (`model="flash"`) to pull chronological **Newest** Google Maps reviews from the last **60 days**, returning exact 60-day star averages, deltas vs. overall rating, star histograms, recurring praise/complaints, and notable dishes.
 
 ---
 
@@ -73,7 +76,27 @@ Run these in parallel before (or alongside) browser fan-out:
    - Canonical booking platform & URL (**Resy**, **OpenTable**, **Tock**, **SevenRooms**, **TableCheck**, or direct widget).
    - Menu style, price tier, signature/must-order dishes, and vibe/craft level (to answer *"would I want to eat here?"* and spot dealbreakers like tourist-trap vibes or mandatory whole-dish pre-orders).
    - Booking release cadence (e.g., *"30 days ahead at 10 AM ET"*) and walk-in policy (critical when prime-time is sold out).
-   - **Optional 60-day deep review audit:** Only if the user asks *"has quality dropped recently?"* or a venue has mixed recent buzz, invoke `/xi-restaurant-scout`'s `scripts/review_audit_workflow.py` via `run_workflow`.
+
+3. **Last-60-Day Google Maps Review & Rating Audit (`run_workflow`):**
+   Invoke `/xi-restaurant-scout`'s `scripts/review_audit_workflow.py` via `run_workflow` for the candidate venues (can run in parallel with Step 2, keeping total concurrent browser workers reasonable) to pull recent chronological **Newest** reviews beyond the 5-review anonymous cap:
+   ```json
+   {
+     "venues": [
+       {
+         "name": "Example Restaurant",
+         "maps_url": "https://www.google.com/maps/search/?api=1&query=Example+Restaurant+New+York+NY",
+         "category": "Portuguese",
+         "overall_rating": 4.6,
+         "total_reviews": 850
+       }
+     ],
+     "days": 60,
+     "max_workers": 3,
+     "max_reviews_per_venue": 60
+   }
+   ```
+   - **What it returns:** `window_avg_stars` (60-day average), `delta_vs_overall` (recent trend vs. all-time rating), `window_review_count`, `star_counts` (5 down to 1), `top_praise`, `top_complaints` (quality/service drops), and `notable_dishes`.
+   - **Concurrency & auth guardrails:** Keep `max_workers` clamped to `2–4`. If `auth_limited: true` is returned (Google Maps not signed in), report that clearly instead of guessing 60-day stats. Skip only if the user explicitly asks for a quick availability-only check without reviews.
 
 ---
 
@@ -150,7 +173,8 @@ Present results cleanly in this order:
    For each venue, include:
    - Venue name + clickable **Booking Link** (Resy/OpenTable/Tock/etc.) + clickable **Google Maps Link** (`https://www.google.com/maps/search/?api=1&query=...`)
    - **Status & Michelin:** `Saved` vs. `Net-New` + Michelin badge (if any)
-   - **Taste Fit:** `High / Strong / Medium / Low` + concise 1-line rationale grounded in `dining_dna` & menu/vibe (plus 1–2 must-order dishes or watch-outs)
+   - **60-Day Reviews & Ratings:** `60d avg ★` (`n` reviews, `delta vs. overall ★`), star trend/red flags, and 1–3 notable dishes from the last 60 days *(or note `auth_limited` if Google Maps wasn't signed in)*
+   - **Taste Fit:** `High / Strong / Medium / Low` + concise 1-line rationale grounded in `dining_dna`, 60-day review signal, & menu/vibe (plus watch-outs)
    - **Payment / Cancel Policy:** `No CC` / `CC on File ($X/pp <24h)` / `Deposit` / `Prepaid` + any mandatory food/tasting-menu rules
    - **Card / Perks Flag (brief):** Note if Resy (Amex Global Dining Access / Resy credit eligible) or 4x dining card applies when helpful.
 3. **Full Date-by-Date Availability Matrix (Filtered to Requested Seating Type):**
