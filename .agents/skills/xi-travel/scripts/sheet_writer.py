@@ -151,10 +151,9 @@ def build_workbook(data: dict) -> dict:
         f"To {t['label']} ({t.get('short_address') or t.get('address', '')})" for t in targets
     ]
     headers = (
-        ["Title", "Location", "Estimated Address (Near Road, Town)", "Est. GPS"]
+        ["Title", "Agent Rating (1–10)", "Location", "Estimated Address (Near Road, Town)"]
         + target_headers
         + [
-            "Nearest Target",
             "Qualifies",
             f"Stretch Max (Base {group_size} -> {stretch_group})",
             "Baths (G/B)",
@@ -220,16 +219,22 @@ def build_workbook(data: dict) -> dict:
         primary_min = (routes.get(primary_label) or {}).get("minutes", 9999)
         sort_price = per_person if isinstance(per_person, (int, float)) else 999999
 
+        agent_score = item.get("agent_rating")
+        agent_why = item.get("agent_rationale", "")
+        if isinstance(agent_score, (int, float)):
+            agent_cell = f"{agent_score:.1f}/10 — {agent_why}".strip(" —") if agent_why else f"{agent_score:.1f}/10"
+        else:
+            agent_cell = str(agent_score) if agent_score else ""
+
         row = (
             [
                 sanitize_title(item.get("title", "")),
+                agent_cell,
                 item.get("location", ""),
                 item.get("estimated_address", ""),
-                item.get("est_gps", ""),
             ]
             + [format_target_cell(routes.get(t["label"])) for t in targets]
             + [
-                item.get("nearest_target", ""),
                 "YES" if ok else "NO",
                 format_stretch_cell(item, group_size, stretch_group),
                 item.get("baths_display") or (str(item["bathrooms"]) if item.get("bathrooms") else "n/a"),
