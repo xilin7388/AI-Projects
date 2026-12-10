@@ -23,10 +23,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-USER_AGENT = "xi-travel/1.0"
+USER_AGENT = "xi-travel/2.0"
 CACHE_DIR = Path.home() / ".cache" / "xi-travel"
 NOMINATIM_CACHE_FILE = CACHE_DIR / "nominatim_cache.json"
 SEASONAL_ROADS_FILE = Path(__file__).resolve().parent / "seasonal_roads.json"
+NON_DRIVABLE_OSM_CLASSES = {"aerialway", "natural", "leisure", "mountain_pass", "waterway"}
+ROAD_SNAP_WARN_METERS = 300.0
 
 _last_nominatim_call = 0.0
 
@@ -105,9 +107,22 @@ def gmaps_dir_url(origin_lat: float, origin_lng: float, dest_query: str) -> str:
     return f"https://www.google.com/maps/dir/?{params}"
 
 
+def check_osrm_road_snap(lat: float, lng: float) -> float | None:
+    """Return distance in meters from (lat, lng) to nearest OSRM drivable road."""
+    url = f"https://router.project-osrm.org/nearest/v1/driving/{lng:.6f},{lat:.6f}?number=1"
+    try:
+        data = http_get_json(url, timeout=10)
+        wps = data.get("waypoints") or []
+        if data.get("code") == "Ok" and wps:
+            return round(float(wps[0].get("distance", 0.0)), 1)
+    except Exception:
+        return None
+    return None
+
+
 def geocode_place(query: str, label: str = "") -> dict:
     cache = load_json(NOMINATIM_CACHE_FILE, default={})
-    key = f"search::{query.strip().lower()}"
+    key = f"search_v2::{query.strip().lower()}"
     if key in cache:
         hit = dict(cache[key])
         if label:
@@ -121,13 +136,34 @@ def geocode_place(query: str, label: str = "") -> dict:
         raise ValueError(f"No Nominatim result found for query: {query}")
 
     top = results[0]
+    lat = round(float(top["lat"]), 6)
+    lng = round(float(top["lon"]), 6)
+    osm_class = top.get("class") or ""
+    osm_type = top.get("type") or ""
+    snap_m = check_osrm_road_snap(lat, lng)
+
+    warnings = []
+    if osm_class in NON_DRIVABLE_OSM_CLASSES:
+        warnings.append(
+            f"Nominatim matched non-drivable feature ({osm_class}/{osm_type}); verify against drivable drop-off/parking."
+        )
+    if snap_m is not None and snap_m > ROAD_SNAP_WARN_METERS:
+        warnings.append(
+            f"Resolved point is {snap_m:.0f}m off nearest drivable road (> {ROAD_SNAP_WARN_METERS:.0f}m); consider geocoding a street address or drop-off lot."
+        )
+
     res = {
         "label": label or query.split(",")[0].strip(),
         "address": query,
         "matched_name": top.get("display_name", query),
-        "lat": round(float(top["lat"]), 6),
-        "lng": round(float(top["lon"]), 6),
+        "lat": lat,
+        "lng": lng,
+        "osm_class": osm_class,
+        "osm_type": osm_type,
+        "road_snap_meters": snap_m,
     }
+    if warnings:
+        res["warning"] = " ".join(warnings)
     cache[key] = res
     save_json(NOMINATIM_CACHE_FILE, cache)
     return res
@@ -300,12 +336,148 @@ def route_osrm(
         }
 
 
+def parse_bed_inventory(bed_breakdown: str) -> dict:
+    """Parse room-by-room bed breakdown text into structured counts."""
+    text = (bed_breakdown or "").strip()
+    t = text.lower()
+    kings = sum(int(m) for m in re.findall(r"(\d+)\s+king", t))
+    queens = sum(int(m) for m in re.findall(r"(\d+)\s+queen", t))
+    doubles = sum(int(m) for m in re.findall(r"(\d+)\s+(?:double|full)(?!\s+bunk)", t))
+    bunks = sum(int(m) for m in re.findall(r"(\d+)\s+(?:twin-over-twin\s+|full-over-full\s+)?bunk", t))
+    singles = sum(int(m) for m in re.findall(r"(\d+)\s+(?:single|twin|trundle)(?!-over)", t))
+    sofas = sum(int(m) for m in re.findall(r"(\d+)\s+(?:sofa\s+bed|sleeper\s+sofa|pull[- ]out)", t))
+    air_mattresses = sum(int(m) for m in re.findall(r"(\d+)\s+(?:air\s+mattress|floor\s+mattress|cot)", t))
+
+    # Flag beds located in non-private / open areas (living room, common space, loft)
+    open_area_beds = 0
+    for seg in re.split(r"[;\n|]+", text):
+        seg_l = seg.lower()
+        if any(k in seg_l for k in ("living room", "living area", "common space", "loft", "den")):
+            open_area_beds += sum(
+                int(m)
+                for m in re.findall(
+                    r"(\d+)\s+(?:king|queen|double|full|single|twin|bunk|trundle)",
+                    seg_l,
+                )
+            )
+
+    big_beds = kings + queens + doubles
+    real_spots = kings + queens + doubles + (bunks * 2) + singles
+    return {
+        "kings": kings,
+        "queens": queens,
+        "doubles": doubles,
+        "bunks": bunks,
+        "singles": singles,
+        "sofas": sofas,
+        "air_mattresses": air_mattresses,
+        "big_beds": big_beds,
+        "real_beds": real_spots,
+        "open_area_beds": open_area_beds,
+    }
+
+
+def compute_capacity(
+    item: dict,
+    base_group: int = 6,
+    stretch_group: int | None = None,
+    max_shared_big_beds: int | None = None,
+) -> dict:
+    """Compute solo, comfortable, and stretch sleeping capacities + bath ratio."""
+    if stretch_group is None:
+        stretch_group = base_group + 4
+
+    inv = item.get("beds_inventory") or parse_bed_inventory(item.get("bed_breakdown", ""))
+    big_beds = inv.get("big_beds", item.get("big_beds") or 0)
+    real_beds = inv.get("real_beds", 0)
+    sofas = inv.get("sofas", 0)
+    airbnb_max = item.get("airbnb_max_guests") or item.get("max_guests")
+
+    # Solo (1 person per real bed, zero sharing, no sofas)
+    sleeps_solo = real_beds
+
+    # Comfortable (real beds, honoring max_shared_big_beds if set; else up to all big beds shared)
+    shareable = big_beds if max_shared_big_beds is None else min(big_beds, max_shared_big_beds)
+    sleeps_comfortable = real_beds + shareable
+
+    # Max real beds capacity (all big beds shared by 2, bunks/singles 1 each)
+    sleeps_real_max = real_beds + big_beds
+    # Max stretch including sofa beds (each sofa counts as 1 comfortable adult spot)
+    sleeps_with_sofa = sleeps_real_max + sofas
+
+    if isinstance(airbnb_max, (int, float)) and airbnb_max > 0:
+        cap_real = min(sleeps_real_max, int(airbnb_max)) if real_beds > 0 else int(airbnb_max)
+        cap_stretch = min(sleeps_with_sofa, int(airbnb_max)) if real_beds > 0 else int(airbnb_max)
+    else:
+        cap_real = sleeps_real_max
+        cap_stretch = sleeps_with_sofa
+
+    if cap_real >= stretch_group:
+        stretch_badge = f"Up to {cap_real} (real beds)"
+    elif cap_stretch >= stretch_group:
+        stretch_badge = f"Up to {cap_stretch} (w/ sofa)"
+    elif cap_real > base_group:
+        stretch_badge = f"Up to {cap_real} (real beds)"
+    elif cap_stretch > base_group:
+        stretch_badge = f"Up to {cap_stretch} (w/ sofa)"
+    elif cap_stretch < base_group:
+        stretch_badge = f"Max {cap_stretch} (< {base_group} needed)"
+    else:
+        stretch_badge = f"Max {cap_stretch} (base only)"
+
+    baths = item.get("bathrooms")
+    baths_str = ""
+    guests_per_bath = None
+    if isinstance(baths, (int, float)) and baths > 0:
+        guests_per_bath = round(base_group / float(baths), 1)
+        b_disp = int(baths) if float(baths).is_integer() else baths
+        baths_str = f"{b_disp} ({guests_per_bath:.1f}/bath)"
+
+    return {
+        "beds_inventory": inv,
+        "big_beds": big_beds,
+        "real_beds": real_beds,
+        "sleeps_solo": sleeps_solo,
+        "sleeps_comfortable": sleeps_comfortable,
+        "sleeps_real_max": cap_real,
+        "sleeps_stretch_max": cap_stretch,
+        "stretch_badge": stretch_badge,
+        "guests_per_bath": guests_per_bath,
+        "baths_display": baths_str,
+    }
+
+
 def enrich_listings(data: dict, winter: bool = False) -> dict:
     targets = data.get("targets", [])
     listings = data.get("listings", [])
+    trip = data.get("trip", {})
+    filters = data.get("filters", {})
+    base_group = int(trip.get("group_size") or 6)
+    stretch_group = int(trip.get("stretch_group_size") or (base_group + 4))
+    max_shared_big = filters.get("max_shared_big_beds")
     seasonal_cfg = load_seasonal_config()
 
     for item in listings:
+        # Compute structured bed inventory & stretch capacity (backwards-compatible)
+        if item.get("bed_breakdown") or item.get("beds_inventory"):
+            cap = compute_capacity(
+                item,
+                base_group=base_group,
+                stretch_group=stretch_group,
+                max_shared_big_beds=max_shared_big,
+            )
+            item.setdefault("beds_inventory", cap["beds_inventory"])
+            if item.get("big_beds") is None:
+                item["big_beds"] = cap["big_beds"]
+            item["real_beds"] = cap["real_beds"]
+            item["sleeps_solo"] = cap["sleeps_solo"]
+            item["sleeps_comfortable"] = cap["sleeps_comfortable"]
+            item["sleeps_stretch_max"] = cap["sleeps_stretch_max"]
+            item["stretch_badge"] = cap["stretch_badge"]
+            if cap["baths_display"]:
+                item["baths_display"] = cap["baths_display"]
+                item["guests_per_bath"] = cap["guests_per_bath"]
+
         lat = item.get("lat")
         lng = item.get("lng")
         if lat is None or lng is None:

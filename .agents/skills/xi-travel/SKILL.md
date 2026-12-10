@@ -1,31 +1,33 @@
 ---
 name: xi-travel
 description: >-
-  Researches Airbnb stays for any trip: scans available listings for exact
-  dates and guest count via the browser subagent (or pasted Airbnb URLs),
-  extracts room-by-room bed layouts, practical sleeping capacity, real checkout
-  totals, and exact ratings, turns Airbnb's approximate map circle into one GPS
-  estimate per listing, computes driving distance, time, and compass direction
-  to one or more target locations (with a seasonal road-closure check), and
-  writes a formatted 3-tab Google Sheet ranked by price per person. Use when
-  the user invokes /xi-travel or asks to find, compare, or map Airbnbs near one
-  or more places. Don't use for hotels, Vrbo, flight comparisons (use
-  xi-flight-table), or restaurant bookings (use xi-reservation).
+  Researches Airbnb stays for any trip across 1 to N date windows: scans
+  available listings via the browser subagent (or pasted Airbnb URLs), extracts
+  room-by-room bed inventories, bathrooms/ratios, stretch-capacity compatibility
+  (default base + 4 guests so headcount growth requires zero re-scraping), real
+  checkout totals, cancellation terms, amenities, and exact ratings, turns
+  Airbnb's approximate map circle into one GPS estimate per listing, computes
+  winter-checked driving distance, time, and compass direction to 1 to N target
+  locations, and writes a formatted 3-tab Google Sheet ranked by price per
+  person. Use when the user invokes /xi-travel or asks to find, compare, or map
+  Airbnbs near one or more places. Don't use for hotels, Vrbo, flight
+  comparisons (use xi-flight-table), or restaurant bookings (use
+  xi-reservation).
 ---
 
-# Airbnb Trip Planning & Multi-Target Stay Research (`/xi-travel`)
+# Airbnb Trip Planning & Multi-Target Stay Research (`/xi-travel` v2.0)
 
-General-purpose **Airbnb stay research** for any destination and any number of target locations (ski lodge, wedding venue, beach, transit hub, friend's rental). Computes **one GPS estimate per listing** and reuses it across every target location, so follow-up target additions or filter tweaks require **zero re-scraping**.
+General-purpose **Airbnb stay research** for any destination, **1 to N date windows**, and **1 to N target locations** (ski lodge, wedding venue, beach, transit hub, friend's rental). Computes **one GPS estimate + full bed/bath/stretch-capacity inventory per listing** and reuses it across every target location and headcount pivot, so adding a target, changing filters, or growing the group (e.g., `6 → 10` people) requires **zero re-scraping**.
 
-**Locked v1.1 scope:** Airbnb only · 1 to N target locations · rank qualifying homes by **price per person (cheapest first)** · no scheduled price re-checks.
+**Locked v2.0 scope:** Airbnb only · 1 to N date windows · 1 to N target locations · automatic **base + 4 stretch-capacity tracking** · rank qualifying homes by **price per person (cheapest first)** · no scheduled price re-checks.
 
 ## Helper Scripts
 
 Resolve paths relative to this `SKILL.md`:
-- [`scripts/geo.py`](./scripts/geo.py) — Zero-dependency Python 3 CLI for Nominatim geocoding/reverse-geocoding (rate-limited ≤ 1 req/s, cached), Airbnb coordinate extraction, OSRM multi-target driving routes, compass bearings, seasonal road checks, and no-rescrape target recomputation.
-- [`scripts/seasonal_roads.json`](./scripts/seasonal_roads.json) — Extensible database of known seasonal/winter-closed roads plus road-name heuristics and speed thresholds.
-- [`scripts/extract_listing.js`](./scripts/extract_listing.js) — Browser DOM extractor for Airbnb search result cards and listing detail pages.
-- [`scripts/sheet_writer.py`](./scripts/sheet_writer.py) — Zero-dependency Python 3 CLI that builds the 3-tab Google Sheet (`Search Logic & Methodology`, `Qualifying`, `Full Market Scan (All N)`) with `=HYPERLINK(...)` target cells and writes via `gsheets` CLI.
+- [`scripts/geo.py`](./scripts/geo.py) — Zero-dependency Python 3 CLI for Nominatim geocoding (with OSRM drivable-road snap sanity checks), reverse-geocoding (rate-limited ≤ 1 req/s, cached), Airbnb coordinate extraction, structured bed/stretch capacity computation, OSRM multi-target driving routes, compass bearings, seasonal road checks, and no-rescrape target additions.
+- [`scripts/seasonal_roads.json`](./scripts/seasonal_roads.json) — Extensible database of winter-closed mountain passes/roads (CO, UT, CA/Tahoe, VT) plus road-name heuristics and speed thresholds.
+- [`scripts/extract_listing.js`](./scripts/extract_listing.js) — Browser DOM extractor for Airbnb search cards and listing detail pages (overview guests/bedrooms/beds/baths, room-by-room sleeping arrangements, amenities, cancellation, host badges, and approximate GPS).
+- [`scripts/sheet_writer.py`](./scripts/sheet_writer.py) — Zero-dependency Python 3 CLI that builds the compact 3-tab Google Sheet (`Search Logic & Methodology`, `Qualifying`, `Full Market Scan (All N)`) with `=HYPERLINK(...)` target cells, writes via `gsheets mutate batch`, optionally moves to a Drive folder, and provides `recompute` for instant zero-rescrape headcount/filter pivots.
 
 ---
 
@@ -33,73 +35,72 @@ Resolve paths relative to this `SKILL.md`:
 
 | Input | Example | Default if Omitted |
 | :--- | :--- | :--- |
-| **Destination / search area** | `"Lake Tahoe, CA"` or list of towns | Required (if only targets are given, build a bounding box around them + `0.1°`) |
-| **Dates** | `Mar 6 – Mar 8, 2027` (`YYYY-MM-DD`) | Required |
-| **Group size** | `8 adults` | Required |
-| **Target locations (1 to N)** | `Primary: Heavenly Village` · `Grocery: Safeway Stateline` | At least 1 required; each gets a short label; **first is Primary** |
-| **Max drive time to primary** | `≤ 20 min` | Optional filter (distances still shown) |
-| **Sleeping rule** | `≤ 3 large beds` or `≥ 4 bedrooms` | Optional hard filter — **ask once** (in practice, often filters out >50% of listings) |
-| **Budget cap per person** | `≤ $200 / person` | Optional hard filter |
-| **Must-haves (notes only)** | `hot tub, parking, pets` | Noted per listing, not a hard filter |
-| **Season** | Inferred from dates | Winter (`Nov–Apr` in cold/mountain regions) enables the seasonal road check |
+| **Destination / search area** | `"Steamboat Springs, CO"` or list of towns | Required (if only targets are given, build a bounding box around them + `0.1°`) |
+| **Date window(s) (1 to N)** | `Feb 5–10 & Feb 10–14, 2027` (`YYYY-MM-DD`) | Required (multi-window scans deduplicate shared `room_id`s) |
+| **Base group size** | `6 adults` | Required |
+| **Stretch group size** | `Up to 10` | **`base + 4`** (tracked automatically on every listing) |
+| **Target locations (1 to N)** | `Primary: Steamboat Base` · `Downtown` · `Grocery` | At least 1 required; each gets a short label; **first is Primary** |
+| **Sleeping rule** | `Singles: 4+ real beds, max 2 queens shared, no sofa` or `Couples` | Ask once (often filters out > 50% of listings) |
+| **Bathroom floor** | `≥ 2 baths` or `≤ 3.5 guests/bath` | Optional hard filter (ratio still shown on every row) |
+| **Max drive time / budget cap** | `≤ 15 min` · `≤ $450 / person` | Optional hard filters (distances & prices still shown) |
+| **Must-haves (Notes highlights)** | `hot tub, free ski shuttle, garage/EV, pets` | Concisely prefixed in `Notes`, not a hard filter unless requested |
+| **Season** | Inferred from dates | Winter (`Nov–Apr` in cold/mountain regions) enables `--winter` road check |
 
 ---
 
-## Step A: Geocode Every Target Location Once
+## Step A: Geocode Every Target Location Once (With Drivable-Road Check)
 
 Run `geo.py geocode` for each target location:
 
 ```bash
 python3 <skill-dir>/scripts/geo.py geocode \
-  --query "Heavenly Village, South Lake Tahoe, CA" \
-  --label "Heavenly Village"
+  --query "Steamboat Square, Steamboat Springs, CO 80487" \
+  --label "Steamboat Base (Gondola Sq)"
 ```
 
-1. **Show the resolved coordinates and matched place name back to the user** (1 line per target) before scraping, and spot-check the primary target against a Google Maps link.
-2. Save `targets = [{label, address, lat, lng}]` into the run's JSON state file (e.g., `<scratch>/trip_scan.json`). Every downstream step loops over `targets`, so adding a target later only re-runs Step D + Step E.
+1. **Check for non-drivable warnings:** `geo.py geocode` inspects OSM `osm_class`/`osm_type` and OSRM `road_snap_meters`. If it flags a warning (e.g., an `aerialway`/gondola cable line, peak, or `> 300 m` off a drivable road), re-geocode the nearest drivable drop-off or parking lot before routing.
+2. **Show resolved coordinates + Google Maps links back to the user** (1 line per target) before scraping.
+3. Save `targets = [{label, address, short_address, lat, lng}]` into the run's JSON state file (e.g., `<scratch>/trip_scan.json`).
 
 ---
 
 ## Step B: Scan Airbnb (Browser Subagent or Pasted URLs)
 
 ### Default: Built-in `browser` Subagent (`Model: "flash"`)
-1. Build the search URL using the bounding box around the area or `targets` padded by `±0.1°` (widen if fewer than 10 listings return):
+1. Build the search URL at `adults=<base>` (never cap max guests, so larger 6–14 guest homes are naturally captured) using the bounding box around `targets` padded by `±0.1°`:
    ```text
-   https://www.airbnb.com/s/<Area>/homes?checkin=YYYY-MM-DD&checkout=YYYY-MM-DD&adults=<N>&search_type=user_map_move&ne_lat=<>&ne_lng=<>&sw_lat=<>&sw_lng=<>
+   https://www.airbnb.com/s/<Area>/homes?checkin=YYYY-MM-DD&checkout=YYYY-MM-DD&adults=<base>&search_type=user_map_move&ne_lat=<>&ne_lng=<>&sw_lat=<>&sw_lng=<>
    ```
-2. Delegate to the `browser` subagent (`Model: "flash"`) to:
-   - Open the search URL, paginate until a page adds no new `/rooms/<id>` listings, and deduplicate by `room_id`.
-   - Use the card extraction logic in `scripts/extract_listing.js` to capture every `room_id`, title, and date-specific link:
-     `https://www.airbnb.com/rooms/<id>?check_in=YYYY-MM-DD&check_out=YYYY-MM-DD&adults=<N>`.
-3. **Read-only guardrail:** Never click Reserve, message a host, enter payment details, or bypass CAPTCHAs. If Airbnb prompts for login or a bot check, pause and ask the user.
+   *(Optional: add `&min_beds=<N>` when a strict minimum real-bed count is locked to skip small 1–2 bed studios.)*
+2. For **multiple date windows**, run parallel `browser` subagents (1 per window) and exclude Airbnb's "Available for similar dates" non-matching cards.
+3. Paginate up to 3 pages (or until no new `/rooms/<id>` listings appear), deduplicate by `room_id`, and capture clean date-specific URLs:
+   `https://www.airbnb.com/rooms/<id>?check_in=YYYY-MM-DD&check_out=YYYY-MM-DD&adults=<base>`.
+4. **Read-only guardrail:** Never click Reserve, message a host, enter payment details, or bypass CAPTCHAs. If Airbnb prompts for login or a bot check, pause and ask the user.
 
 ### Fallback: Pasted Airbnb URLs
-If the user pastes a list of Airbnb URLs directly (or browser access is unavailable), skip search pagination and proceed directly to Step C with those room IDs.
+If the user pastes Airbnb URLs directly, skip search pagination and proceed directly to Step C.
 
 ---
 
-## Step C: Extract Real Details for Each Listing
+## Step C: Extract Comprehensive Listing Details
 
-Open each date-specific listing URL (via `browser` subagent using `scripts/extract_listing.js`) and capture:
+Open each candidate's date-specific URL (parallel `browser` workers using `scripts/extract_listing.js`; for multi-window overlap, reuse static bed/bath/amenity/GPS fields and only re-read checkout total & cancellation per window):
 
 | Field | Source | Rule |
 | :--- | :--- | :--- |
-| **Title** | `h1` | Replace `/` or `|` with `-` before writing to tables |
-| **Town** | Listing location line | Plain `Town, State` |
-| **Bed breakdown** | `[data-section-id="SLEEPING_ARRANGEMENT_WITH_IMAGES"]` / `…_DEFAULT` (click carousel "next" if truncated; fallback to text after `"Where you'll sleep"`) | Room by room, e.g., `Bedroom 1: 1 king; Bedroom 2: 1 double, 1 bunk bed` |
-| **Big Beds** | Count of `king + queen + full/double` | Whole number (`0` format) |
-| **Sleeps (practical)** | Realistic head-count judgment, not Airbnb's inflated guest max | e.g., `"lists 10, sleeps 8 comfortably unless couples share"` — explain in `Notes` |
-| **Price** | **Checkout total for exact dates** (reserve panel / total before taxes), never the search-card nightly teaser | Compute `Stay Total`, `Per Night`, `Per Person` (÷ group size). If hidden, write `n/a (price hidden)` with reason. Never invent prices. |
-| **Rating** | Exact score + review count, e.g., `4.94 (88)` | Or `New / Unrated`. Never treat `"Guest favorite"` badges as ratings. |
-| **Amenities** | `"What this place offers"` | Flag user's must-haves in `Notes` |
-| **Cancellation** | Reserve panel | Note free-cancellation deadline in `Notes` |
-| **Approx. Coordinates** | Embedded `(lat, lng)` from listing page / map pin | Bind strictly to that row's own `room_id`; accept **only** points inside the search bounding box. |
+| **Title & Location** | `h1` + location line | Replace `/` or `|` with `-`; plain `Town, State` |
+| **Overview Capacity** | `"X guests · Y bedrooms · Z beds · W baths"` | Capture `airbnb_max_guests`, `bedrooms`, `bathrooms` |
+| **Bed Breakdown** | `[data-section-id="SLEEPING_ARRANGEMENT_*"]` (click carousel next if truncated) | Room by room, preserving labels (`Bedroom 1`, `Living room`, `Loft`) so `geo.py` distinguishes private beds from open-area & sofa beds |
+| **Stretch Capacity** | Computed by `geo.py` (`compute_capacity`) | Tracks `sleeps_solo`, `sleeps_comfortable`, `sleeps_stretch_max` (capped by `airbnb_max_guests`), and `stretch_badge` (`Up to 10 (real beds)` / `Up to 8 (w/ sofa)` / `Max 6`) |
+| **Checkout Total** | Reserve panel exact total for dates (never search-card teaser) | Compute `Stay Total`, `Per Night`, `Per Person (@ base)`, plus `Est. $/Person @ Stretch*` with `"verify extra-guest fee > <base>"` caveat |
+| **Rating & Host Risk** | Exact `X.XX (N)` or `New / Unrated` | Ignore `"Guest favorite"` badges as ratings; note `Superhost` / `<5 reviews` risk in `Notes` |
+| **Cancellation** | Reserve panel | Structured column: e.g., `Free until Jan 31 · $0 today` / `Partial until Feb 3` / `Non-refundable` |
+| **Highlights (`Notes`)** | `"What this place offers"` + description | Concise prefix covering **Hot Tub/Pool/Sauna** (private vs shared), **Access/Transit** (walkable / ski-in / free shuttle), **Parking** (garage / EV / AWD), and any red flags (open-area beds, strict quiet hours, seasonal hours) |
+| **Approx. Coordinates** | Embedded `(lat, lng)` bound strictly to `room_id` | Accept **only** points inside the search bounding box |
 
 ---
 
 ## Step D: One GPS Estimate per Listing → Route to Every Target
-
-Airbnb hides exact street addresses until booking and shows a blurred map circle. Work out **one GPS estimate per listing** and reuse it for all targets via `geo.py`:
 
 ```bash
 python3 <skill-dir>/scripts/geo.py enrich \
@@ -109,53 +110,47 @@ python3 <skill-dir>/scripts/geo.py enrich \
 ```
 
 What `geo.py enrich` performs automatically:
-1. **Reverse-geocode once per listing:** Nominatim `reverse?zoom=17` (≤ 1 req/s, cached by 3-decimal lat/lng) → `Near <road>, <town>`.
-2. **Loop over every target in `targets[]`:**
-   - **OSRM driving route:** miles (`metres / 1609.344`), rounded minutes, and compass direction (`N/NE/E/SE/S/SW/W/NW`) from target to listing. Fallback: straight-line × 1.3 labelled `(est.)`.
-   - **Seasonal road check (when `--winter` is enabled):** Flags routes matching `scripts/seasonal_roads.json`, road-name keywords (`Notch`, `Gap`, `Pass`, `Forest Rd`, `Class 4`, `Seasonal`), or average speed `< 20 mph`. For any flagged route, re-route via a main-road waypoint (`geo.py route --via <lat,lng>`), report the safe winter route as primary (`· winter route`), and log the closed shortcut + source in `Notes` and the Methodology tab.
-   - **Google Maps link:** `https://www.google.com/maps/dir/?api=1&origin=<lat>,<lng>&destination=<url-encoded target>`.
-3. **Spot-check one route per target against Google Maps.** If OSRM differs by `> 20%`, note it in `Search Logic & Methodology`.
-4. **Nearest Target:** Automatically records which target has the shortest drive time.
+1. **Bed Inventory & Stretch Capacity:** Parses `bed_breakdown` into structured counts (`kings`, `queens`, `doubles`, `bunks`, `singles`, `sofas`, `open_area_beds`), computes `stretch_badge` (default `base + 4`), and computes `guests_per_bath`.
+2. **Reverse-geocode once per listing:** Nominatim `reverse?zoom=17` (≤ 1 req/s, cached by 3-decimal lat/lng) → `Near <road>, <town>`.
+3. **OSRM multi-target routing + winter check:** Miles, rounded minutes, compass direction (`N..NW`), Google Maps directions URL, and `--winter` check against `scripts/seasonal_roads.json`, road-name keywords, and `< 20 mph` threshold. Re-route flagged winter shortcuts via `geo.py route --via <lat,lng>`.
+4. **Spot-check one route per target against Google Maps** (note any `> 20%` delta in Methodology).
 
 ---
 
-## Step E: Write the 3-Tab Google Sheet (`gsheets` CLI)
-
-Generate and publish the sheet via `scripts/sheet_writer.py` (which uses `gsheets` CLI):
+## Step E: Write the Compact 3-Tab Google Sheet (`gsheets` CLI)
 
 ```bash
 python3 <skill-dir>/scripts/sheet_writer.py write \
   --input <scratch>/trip_enriched.json \
-  --title "<Area> Airbnbs — <Dates> (<Group> Guests)"
+  --title "<Area> Airbnbs — <Dates> (<Base> Guests)" \
+  --drive-folder "<OPTIONAL_DRIVE_FOLDER_ID>"
 ```
 
-- **Tab 1 — `Search Logic & Methodology`** (`Category | Rule | Details`): Trip Parameters, Target Locations (with coordinates + Google Maps check), Sheet Columns & Formatting, Location Estimate Logic (including seasonal road findings + sources), and Key Listing Notes (top 4–5 picks).
-- **Tab 2 — `Qualifying`**: Listings passing every hard filter, sorted by **`Per Person (USD)` ascending** (ties broken by drive time to primary target).
+- **Tab 1 — `Search Logic & Methodology`**: Trip parameters (base + stretch headcount, filters, qualifying & stretch-compatible counts), verified target coordinates, extra-guest fee caveat, location estimate logic, and top 5 listing notes.
+- **Tab 2 — `Qualifying`**: Listings passing every hard filter, sorted by **`Per Person (USD @ base)` ascending** (ties broken by primary drive time).
 - **Tab 3 — `Full Market Scan (All N)`**: Every scanned listing with `Qualifies` (`YES` / `NO`) and exact fail reason.
-- **Columns:** `Title · Location · Estimated Address (Near Road, Town) · Est. GPS · [To <Label> (<short address>) ...] · Nearest Target · Qualifies · Big Beds · Sleeps · Stay Total (USD) · Per Night (USD) · Per Person (USD) · Rating · Bed Breakdown · Notes · Link`.
-- **Target cell formula:**
-  ```excel
-  =HYPERLINK("<gmaps dir link>", "<X.X> mi / ~<Y> min <Dir>[ · winter route]")
-  ```
-- **Verify formulas:** Spot-check with `gsheets readonly read <SHEET_ID> "Qualifying!A1:Z5" --value-render-option FORMULA` to confirm every target cell is a working `=HYPERLINK`.
-- **Existing sheet edits:** Always fresh-pull first (`gsheets readonly read`), diff, and preserve manual user edits.
+- **Compact Columns (~15 + targets):** `Title · Location · Estimated Address · Est. GPS · [To <Target> ...] · Nearest Target · Qualifies · Stretch Max (Base -> Stretch) · Baths (G/B) · Big Beds · Sleeps · Stay Total (USD) · Per Night (USD) · Per Person (USD @ Base) · Rating · Cancellation · Bed Breakdown · Notes · Link`.
+- **Target cell formula:** `=HYPERLINK("<gmaps dir link>", "<X.X> mi / ~<Y> min <Dir>[ · winter route]")` (written via `gsheets mutate batch --value-input USER_ENTERED`, with frozen header row & auto-sized columns).
+- **Verify formulas:** Spot-check with `gsheets readonly read <SHEET_ID> "Qualifying!A1:Z5" --value-render-option FORMULA`.
+- **Multi-window trips:** Write one 3-tab sheet per date window into the trip's Drive folder plus a `PROJECT_STATUS.md` comparing top picks across windows.
 
 ---
 
 ## Step F: Summary Back to the User
 
 Return:
-1. A compact table of the **top 3–5 qualifying picks** (price/person, rating, drive time to each target, practical sleeps, and the main catch).
-2. The clickable **Google Sheet URL** inline.
-3. The **assumptions & pass/fail count** (dates, group size, filters, targets, seasonal check on/off, e.g., `8 of 19 qualified`) plus an offer to tweak filters or add another target without re-scraping.
+1. A compact table of the **top 3–5 qualifying picks** (base `$/person`, **Stretch Max**, baths, rating, drive time to each target, cancellation, and main catch).
+2. Clickable **Google Sheet URL(s)** inline.
+3. **Assumptions & coverage** (dates, base & stretch headcount, filters, `X of Y qualified`, `Z stretch-compatible`), plus an offer to pivot headcount (`"What if we grow to 10?"`), re-price top stretch finalists at exact `adults=<stretch>`, or add another target with zero re-scraping.
 
 ---
 
 ## Follow-Up Commands (Zero Re-Scraping)
 
-| User Says | Action (Using Stored `<scratch>/trip_enriched.json`) |
+| User Says | Action (Using Cached `<scratch>/trip_enriched.json`) |
 | :--- | :--- |
-| `"Also check distance to <place>"` | `geo.py geocode` → `geo.py add-target` → `sheet_writer.py` appends 1 target column from stored `Est. GPS` |
-| `"Make <place> the primary"` | Reorder `targets[0]` → re-rank ties & refresh summary |
-| `"Loosen the bed rule to ≤ 4"` | Recompute `Qualifies` from stored `big_beds` → update tabs |
-| `"Only within 15 min of <target>"` | Filter on stored drive times → update `Qualifying` tab |
+| `"We might grow to 8 or 10 people"` | `sheet_writer.py recompute --input trip_enriched.json --group-size 10 --no-sofa-beds` → instant re-rank & sheet update (plus optional 1-click browser re-price of top 3–5 finalists at `adults=10` to check extra-guest fees) |
+| `"Also check distance to <place>"` | `geo.py add-target --input trip_enriched.json --query "<place>" --label "<Label>"` → `sheet_writer.py write` |
+| `"Need at least 2 baths / ≤ 3 per bath"` | `sheet_writer.py recompute --min-bathrooms 2 --max-guests-per-bath 3` |
+| `"Loosen the bed rule / allow sofa beds"` | `sheet_writer.py recompute --allow-sofa-beds` or `--max-shared-big-beds 3` |
+| `"Only within 15 min of <target>"` | `sheet_writer.py recompute --max-drive-min 15` |

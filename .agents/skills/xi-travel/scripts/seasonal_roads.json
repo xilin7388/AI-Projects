@@ -1,5 +1,5 @@
 {
-  "version": "1.1",
+  "version": "2.0",
   "description": "Seasonal / winter-closed roads and heuristics for /xi-travel OSRM route vetting.",
   "min_avg_mph_threshold": 20.0,
   "road_name_keywords": [
@@ -18,15 +18,91 @@
       "name": "CCC Road",
       "aliases": ["C.C.C. Road", "CCC Rd"],
       "region": "Plymouth–Shrewsbury, VT",
-      "bbox": {
-        "sw_lat": 43.45,
-        "sw_lng": -72.90,
-        "ne_lat": 43.62,
-        "ne_lng": -72.65
-      },
+      "bbox": {"sw_lat": 43.45, "sw_lng": -72.90, "ne_lat": 43.62, "ne_lng": -72.65},
       "closed_months": [11, 12, 1, 2, 3, 4],
       "note": "Unplowed seasonal mountain road between Plymouth and Shrewsbury, VT (closed in winter).",
       "source": "Vermont Agency of Transportation / Town of Shrewsbury seasonal road closure"
+    },
+    {
+      "name": "Smugglers' Notch",
+      "aliases": ["VT 108", "Route 108", "Smugglers Notch"],
+      "region": "Stowe–Cambridge, VT",
+      "bbox": {"sw_lat": 44.50, "sw_lng": -72.85, "ne_lat": 44.62, "ne_lng": -72.72},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5],
+      "note": "VT-108 through Smugglers' Notch closes annually in winter.",
+      "source": "Vermont Agency of Transportation (VTrans)"
+    },
+    {
+      "name": "Lincoln Gap Road",
+      "aliases": ["Lincoln Gap", "Appalachian Gap"],
+      "region": "Warren–Lincoln, VT",
+      "bbox": {"sw_lat": 44.05, "sw_lng": -73.00, "ne_lat": 44.25, "ne_lng": -72.85},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5],
+      "note": "Lincoln Gap Rd is unplowed and closed in winter.",
+      "source": "Vermont Agency of Transportation (VTrans)"
+    },
+    {
+      "name": "Buffalo Pass Road",
+      "aliases": ["CR 38", "County Road 38", "Buffalo Pass"],
+      "region": "Steamboat Springs, CO",
+      "bbox": {"sw_lat": 40.48, "sw_lng": -106.85, "ne_lat": 40.58, "ne_lng": -106.60},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5, 6],
+      "note": "Unplowed USFS mountain pass road above Steamboat Springs (snowmobile/backcountry only in winter).",
+      "source": "Routt County / US Forest Service winter closure"
+    },
+    {
+      "name": "Independence Pass",
+      "aliases": ["CO 82", "Highway 82"],
+      "region": "Aspen–Twin Lakes, CO",
+      "bbox": {"sw_lat": 39.05, "sw_lng": -106.80, "ne_lat": 39.20, "ne_lng": -106.45},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5],
+      "note": "CO-82 over Independence Pass closes annually in winter.",
+      "source": "Colorado DOT (CDOT)"
+    },
+    {
+      "name": "Trail Ridge Road",
+      "aliases": ["US 34", "Old Fall River Road"],
+      "region": "Estes Park–Grand Lake, CO",
+      "bbox": {"sw_lat": 40.25, "sw_lng": -105.90, "ne_lat": 40.50, "ne_lng": -105.55},
+      "closed_months": [10, 11, 12, 1, 2, 3, 4, 5],
+      "note": "Rocky Mountain National Park high-elevation highway closed in winter.",
+      "source": "NPS / CDOT"
+    },
+    {
+      "name": "Kebler Pass",
+      "aliases": ["CR 12", "County Road 12"],
+      "region": "Crested Butte–Paonia, CO",
+      "bbox": {"sw_lat": 38.80, "sw_lng": -107.30, "ne_lat": 38.92, "ne_lng": -106.95},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5],
+      "note": "Gunnison County Rd 12 over Kebler Pass is unplowed in winter.",
+      "source": "Gunnison County / CDOT"
+    },
+    {
+      "name": "Guardsman Pass",
+      "aliases": ["Guardsman Pass Road", "SR 224", "Big Cottonwood Canyon"],
+      "region": "Park City–Brighton–Midway, UT",
+      "bbox": {"sw_lat": 40.55, "sw_lng": -111.62, "ne_lat": 40.66, "ne_lng": -111.48},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5],
+      "note": "Guardsman Pass between Park City and Big Cottonwood/Midway closes in winter.",
+      "source": "Utah DOT (UDOT)"
+    },
+    {
+      "name": "Mirror Lake Highway",
+      "aliases": ["SR 150", "Utah 150"],
+      "region": "Kamas–Evanston, UT",
+      "bbox": {"sw_lat": 40.60, "sw_lng": -111.15, "ne_lat": 40.95, "ne_lng": -110.75},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5],
+      "note": "UT-150 closes above Soapstone in winter.",
+      "source": "Utah DOT (UDOT)"
+    },
+    {
+      "name": "Tioga Pass",
+      "aliases": ["CA 120", "Tioga Road", "Sonora Pass", "Ebbetts Pass", "Monitor Pass"],
+      "region": "Sierra Nevada / Tahoe–Yosemite, CA",
+      "bbox": {"sw_lat": 37.75, "sw_lng": -120.20, "ne_lat": 38.80, "ne_lng": -119.10},
+      "closed_months": [11, 12, 1, 2, 3, 4, 5],
+      "note": "High Sierra trans-mountain passes (CA-120/108/4/89) close annually in winter.",
+      "source": "Caltrans"
     }
   ]
 }
