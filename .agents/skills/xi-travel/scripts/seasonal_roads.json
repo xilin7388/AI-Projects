@@ -1,0 +1,32 @@
+{
+  "version": "1.1",
+  "description": "Seasonal / winter-closed roads and heuristics for /xi-travel OSRM route vetting.",
+  "min_avg_mph_threshold": 20.0,
+  "road_name_keywords": [
+    "Notch",
+    "Gap",
+    "Pass",
+    "Forest Rd",
+    "Forest Road",
+    "Class 4",
+    "Seasonal",
+    "Unmaintained",
+    "Fire Road"
+  ],
+  "known_seasonal_roads": [
+    {
+      "name": "CCC Road",
+      "aliases": ["C.C.C. Road", "CCC Rd"],
+      "region": "Plymouth–Shrewsbury, VT",
+      "bbox": {
+        "sw_lat": 43.45,
+        "sw_lng": -72.90,
+        "ne_lat": 43.62,
+        "ne_lng": -72.65
+      },
+      "closed_months": [11, 12, 1, 2, 3, 4],
+      "note": "Unplowed seasonal mountain road between Plymouth and Shrewsbury, VT (closed in winter).",
+      "source": "Vermont Agency of Transportation / Town of Shrewsbury seasonal road closure"
+    }
+  ]
+}
