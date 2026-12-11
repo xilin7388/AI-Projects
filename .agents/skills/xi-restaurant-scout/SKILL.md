@@ -122,7 +122,17 @@ Use the returned `vibe_tags`, `flavor_drink_tags`, `food_style_tags`, and `taste
 
 ## Step 4: Always Convert CSV / Search Outputs to a Readable Google Sheet
 
-Whenever `/xi-restaurant-scout` produces a CSV output—or whenever the user shares a raw `google-maps-scraper` CSV path or Web UI Job ID—**always** run `export_sheet.py` to generate a clean, human-readable, styled Google Sheet (frozen header & Place column, readable hours & closed days, clickable `=HYPERLINK` Google Maps and website links, filter view, and noisy raw JSON columns stripped).
+Whenever `/xi-restaurant-scout` produces a CSV/search output—or whenever the user shares a raw `google-maps-scraper` CSV path or Web UI Job ID—**always** run `export_sheet.py` to generate a **single-tab (`Ranked Picks`)**, human-readable, styled Google Sheet **rank-ordered top-to-bottom by agent assessment given the user's personal Taste DNA** (best Taste Fit + open target-date availability first, down to closed/non-reservable at the bottom):
+
+- **Single-Tab Schema (`Ranked Picks`):**
+  1. **Col A `Restaurant` (frozen):** Restaurant name **hyperlinked directly to Google Maps** (`=HYPERLINK("<maps_url>", "<Name>")`) — no separate `Google Maps` column.
+  2. **Col B `Neighborhood`:** Actual **sub-neighborhood / borough** for NYC (e.g., `Flatiron`, `Chelsea`, `NoMad`, `Hell's Kitchen`, `Midtown East`, `Williamsburg (Brooklyn)`, `Long Island City (Queens)`) or district/city for non-NYC searches — never generic `"New York"`.
+  3. **Core columns:** `Category`, `Rating`, `Reviews`.
+  4. **Unified `<Target Date (Np)> Availability` column** (replaces `Closed Days`, `Status`, and `Prime Slots`): shows **(a)** whether the restaurant is open during the requested day/meal window (`Closed Sun lunch`, `Closed Sundays`, `Walk-in only`, `Phone only`, `N/A (Caterer)`) **and (b)** live reservation results for the requested party size (e.g., `Open · Prime: 11:30 AM, 11:45 AM, 12:00 PM (7 prime / 8 total)` or `Full (Notify only)`).
+  5. **Action & reference columns:** `Book` (clickable Resy/OpenTable/Tock/SevenRooms link), `Booking Policy & Notes`, `Hours`, `Address`, `Website`.
+  6. **Final column `Michelin`:** Always included as the **very last column** (`3 Stars`, `2 Stars`, `1 Star`, `Bib Gourmand`, `Selected`, or blank).
+  7. **Omitted:** No `Price` column, no separate `Google Maps` column, no separate `Closed Days` column, and no raw personal Apple Notes dumps or private calendar events.
+- **Complete Inclusion (Mandatory):** When combining `place_scout.py` Fast Mode with curated web picks or live reservation checks (`/xi-reservation`), merge **100% of vetted finalists and scouted venues** into the single `Ranked Picks` tab using `--preserve-order --availability-col "<Date (Np)> Availability"`.
 
 ### From a Raw `google-maps-scraper` CSV or Web UI Job ID
 
@@ -148,12 +158,11 @@ python3 <skill-dir>/scripts/place_scout.py search \
 
 - **Default Drive folder:** Pass `--folder-id` using the user's **`AI AGY`** Drive folder ID from their local personal rules at runtime (or a specific Trip subfolder if the search is for a trip). Never hardcode private Drive folder IDs inside this skill or share the parent `AI AGY` folder itself.
 - **Shareable by default:** `export_sheet.py` omits personal Taste Index / Apple Notes columns by default so every Google Sheet is safe to share with friends; pass `--include-taste` only if the user explicitly wants personal saved-favorite tags inside the sheet.
-- **Always Include Vetted Finalists on Tab 1 (Mandatory):** When a scout combines `place_scout.py` Fast Mode with curated web picks, live reservation checks (`/xi-reservation`), or 60-day review audits, **never leave the Google Sheet with only the raw Fast Mode sweep**. Always place a formatted **`Vetted Finalists`** tab at index `0` containing 100% of the vetted venues presented in chat (rank/status, live availability or closed-day status, cuisine/Michelin, booking policy, and clickable `=HYPERLINK` Booking + Google Maps links), keeping the broader Google Maps sweep on Tab 2. Keep all tabs shareable and free of personal calendar obligations or Apple Notes/Taste Index dumps.
 - **Dry-run mode:** Pass `--dry-run` to generate only the cleaned local CSV and preview JSON without creating a Google Sheet.
 
 ## Output Checklist
 
-1. Include the clickable **Google Sheet link** whenever CSV/search results are exported, verifying that **every vetted/recommended venue from chat** is present on the primary tab (`Vetted Finalists`) rather than omitted by a raw upstream scrape.
+1. Include the clickable **Google Sheet link** whenever CSV/search results are exported, verifying it is a **single-tab (`Ranked Picks`)** sheet rank-ordered by agent assessment given personal Taste DNA, with **every vetted/recommended venue from chat included**, Google Maps hyperlinked on Col A `Restaurant`, real sub-neighborhoods/boroughs, a single collapsed target-date availability column, no `Price` column, and `Michelin` as the final column.
 2. Whenever referencing any local file (raw CSV or cleaned `*_clean.csv`), display the **full absolute local file path** visibly in backticks alongside its clickable `file://` link.
 3. Include a clickable **Google Maps link** (`maps_link`) for **every** recommended venue and paired bar mentioned in chat.
 4. Explicitly flag **closed days** and **closing times** relevant to the user's target night(s).

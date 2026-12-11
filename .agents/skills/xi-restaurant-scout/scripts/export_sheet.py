@@ -136,7 +136,79 @@ def format_open_hours(raw_hours: Any) -> tuple[str, str]:
     return (summary, closed_str)
 
 
+NYC_NEIGHBORHOODS: list[tuple[str, float, float]] = [
+    # Manhattan
+    ("FiDi", 40.7075, -74.0090),
+    ("Tribeca", 40.7195, -74.0089),
+    ("Chinatown", 40.7158, -73.9970),
+    ("LES", 40.7175, -73.9875),
+    ("SoHo", 40.7233, -74.0018),
+    ("Nolita", 40.7228, -73.9950),
+    ("NoHo", 40.7265, -73.9935),
+    ("East Village", 40.7275, -73.9845),
+    ("West Village", 40.7336, -74.0027),
+    ("Greenwich Village", 40.7320, -73.9965),
+    ("Union Square", 40.7359, -73.9906),
+    ("Gramercy", 40.7375, -73.9845),
+    ("Flatiron", 40.7405, -73.9900),
+    ("Chelsea", 40.7455, -74.0005),
+    ("NoMad", 40.7448, -73.9885),
+    ("Koreatown", 40.7478, -73.9872),
+    ("Murray Hill", 40.7475, -73.9785),
+    ("Hudson Yards", 40.7538, -74.0020),
+    ("Bryant Park / Midtown", 40.7536, -73.9835),
+    ("Midtown West", 40.7580, -73.9855),
+    ("Hell's Kitchen", 40.7610, -73.9930),
+    ("Midtown East", 40.7570, -73.9715),
+    ("Columbus Circle", 40.7681, -73.9819),
+    ("Upper West Side", 40.7850, -73.9750),
+    ("Upper East Side", 40.7736, -73.9566),
+    ("Harlem", 40.8116, -73.9465),
+    # Brooklyn
+    ("Williamsburg (Brooklyn)", 40.7128, -73.9575),
+    ("Greenpoint (Brooklyn)", 40.7295, -73.9540),
+    ("Dumbo (Brooklyn)", 40.7033, -73.9881),
+    ("Brooklyn Heights (Brooklyn)", 40.6960, -73.9936),
+    ("Cobble Hill (Brooklyn)", 40.6865, -73.9962),
+    ("Fort Greene (Brooklyn)", 40.6892, -73.9745),
+    ("Park Slope (Brooklyn)", 40.6710, -73.9814),
+    ("Bushwick (Brooklyn)", 40.6944, -73.9213),
+    # Queens
+    ("Long Island City (Queens)", 40.7447, -73.9485),
+    ("Astoria (Queens)", 40.7644, -73.9235),
+    ("Sunnyside (Queens)", 40.7433, -73.9196),
+    ("Jackson Heights (Queens)", 40.7557, -73.8831),
+    ("Flushing (Queens)", 40.7654, -73.8318),
+]
+
+
+def resolve_nyc_subneighborhood(lat: float, lon: float) -> str:
+    if not (40.49 <= lat <= 40.92 and -74.26 <= lon <= -73.70):
+        return ""
+    best_name = ""
+    best_d2 = 999.0
+    for name, nlat, nlon in NYC_NEIGHBORHOODS:
+        # Scale lon by cos(40.75°) ≈ 0.757 for Euclidean approximation
+        d2 = (lat - nlat) ** 2 + ((lon - nlon) * 0.757) ** 2
+        if d2 < best_d2:
+            best_d2 = d2
+            best_name = name
+    return best_name if best_d2 < 0.0025 else ""
+
+
 def extract_neighborhood(row: dict[str, Any]) -> str:
+    explicit = clean_ws(str(row.get("neighborhood") or ""))
+    if explicit and explicit.lower() not in ("new york", "ny", "nyc", "manhattan"):
+        return explicit
+    try:
+        lat = float(row.get("lat") or row.get("latitude") or 0.0)
+        lon = float(row.get("lon") or row.get("longitude") or 0.0)
+    except (TypeError, ValueError):
+        lat, lon = 0.0, 0.0
+    if lat and lon:
+        nyc_sub = resolve_nyc_subneighborhood(lat, lon)
+        if nyc_sub:
+            return nyc_sub
     comp = row.get("complete_address")
     if isinstance(comp, str) and comp.strip().startswith("{"):
         try:
@@ -246,6 +318,7 @@ def normalize_from_csv(path: Path, michelin_mode: str) -> list[dict[str, Any]]:
                     if not price and m.get("price"):
                         price = m["price"]
 
+            avail_str = f"Closed: {closed_str}" if closed_str and closed_str != "Open daily" else (closed_str or "")
             out.append(
                 {
                     "place": title,
@@ -253,14 +326,15 @@ def normalize_from_csv(path: Path, michelin_mode: str) -> list[dict[str, Any]]:
                     "neighborhood": neighborhood,
                     "rating": rating if rating > 0 else "",
                     "reviews": reviews if reviews > 0 else "",
-                    "michelin": michelin_badge,
-                    "price": price,
+                    "availability": avail_str,
+                    "book_url": "",
+                    "book_label": "",
                     "hours": hours_str,
-                    "closed_days": closed_str,
                     "address": addr,
                     "maps_url": place_scout.make_maps_link(title, addr),
                     "website": website,
                     "notes": snippet,
+                    "michelin": michelin_badge,
                     "saved": "",
                 }
             )
@@ -303,21 +377,29 @@ def normalize_from_place_scout_json(payload: dict[str, Any], include_taste: bool
 
         rating_val = x.get("rating")
         reviews_val = x.get("reviews")
+        avail_val = clean_ws(str(x.get("availability") or ""))
+        if not avail_val:
+            avail_val = f"Closed: {closed_str}" if closed_str and closed_str != "Open daily" else (closed_str or "")
+        book_url = clean_ws(str(x.get("book_url") or ""))
+        book_label = clean_ws(str(x.get("book_label") or ""))
+        if not notes_parts and x.get("notes"):
+            notes_parts.append(clean_ws(str(x["notes"])))
         out.append(
             {
                 "place": title,
                 "category": clean_ws(x.get("category") or x.get("cuisine") or ""),
-                "neighborhood": extract_neighborhood({"address": addr}),
+                "neighborhood": extract_neighborhood(x),
                 "rating": round(float(rating_val), 1) if rating_val else "",
                 "reviews": int(reviews_val) if reviews_val else "",
-                "michelin": michelin_badge,
-                "price": price,
-                "hours": hours_str,
-                "closed_days": closed_str,
+                "availability": avail_val,
+                "book_url": book_url,
+                "book_label": book_label,
+                "hours": hours_str or clean_ws(str(x.get("hours_str") or "")),
                 "address": addr,
-                "maps_url": clean_ws(x.get("maps_link") or place_scout.make_maps_link(title, addr)),
+                "maps_url": clean_ws(x.get("maps_link") or x.get("maps_url") or place_scout.make_maps_link(title, addr)),
                 "website": clean_ws(x.get("website") or ""),
                 "notes": " · ".join(notes_parts),
+                "michelin": michelin_badge,
                 "saved": saved_str,
             }
         )
@@ -379,31 +461,34 @@ def parse_created_sheet(output: str) -> tuple[str, str]:
     raise RuntimeError(f"Could not parse spreadsheet ID from gsheets create output:\n{text}")
 
 
-def build_columns(rows: list[dict[str, Any]], include_taste: bool) -> list[tuple[str, str]]:
+def build_columns(
+    rows: list[dict[str, Any]],
+    include_taste: bool,
+    availability_col: str = "Availability",
+) -> list[tuple[str, str]]:
     cols = [
-        ("place", "Place"),
-        ("category", "Category"),
+        ("place", "Restaurant"),
         ("neighborhood", "Neighborhood"),
+        ("category", "Category"),
         ("rating", "Rating"),
         ("reviews", "Reviews"),
+        ("availability", availability_col),
     ]
-    if any(r.get("michelin") for r in rows):
-        cols.append(("michelin", "Michelin"))
-    if any(r.get("price") for r in rows):
-        cols.append(("price", "Price"))
+    if any(r.get("book_url") for r in rows):
+        cols.append(("book_url", "Book"))
+    if any(r.get("notes") for r in rows):
+        cols.append(("notes", "Booking Policy & Notes"))
     cols.extend(
         [
             ("hours", "Hours"),
-            ("closed_days", "Closed Days"),
             ("address", "Address"),
-            ("maps_url", "Google Maps"),
             ("website", "Website"),
         ]
     )
-    if any(r.get("notes") for r in rows):
-        cols.append(("notes", "Notes"))
     if include_taste and any(r.get("saved") for r in rows):
         cols.append(("saved", "Saved"))
+    # Always include Michelin flag at the very end
+    cols.append(("michelin", "Michelin"))
     return cols
 
 
@@ -416,14 +501,32 @@ def write_clean_csv(path: Path, rows: list[dict[str, Any]], cols: list[tuple[str
             writer.writerow([r.get(key, "") for key, _ in cols])
 
 
+def infer_book_label(url: str, explicit_label: str = "") -> str:
+    if explicit_label:
+        return explicit_label
+    u = url.lower()
+    if "resy.com" in u:
+        return "Book on Resy"
+    if "opentable.com" in u:
+        return "OpenTable"
+    if "exploretock.com" in u or "tock" in u:
+        return "Book on Tock"
+    if "sevenrooms.com" in u:
+        return "SevenRooms"
+    return "Reserve"
+
+
 def build_sheet_matrix(rows: list[dict[str, Any]], cols: list[tuple[str, str]]) -> list[list[Any]]:
     matrix: list[list[Any]] = [[label for _, label in cols]]
     for r in rows:
         sheet_row: list[Any] = []
         for key, _ in cols:
             val = r.get(key, "")
-            if key == "maps_url" and val:
-                sheet_row.append(hyperlink_formula(str(val), "Open in Maps"))
+            if key == "place":
+                maps_url = str(r.get("maps_url") or "")
+                sheet_row.append(hyperlink_formula(maps_url, str(val)) if maps_url else val)
+            elif key == "book_url" and val:
+                sheet_row.append(hyperlink_formula(str(val), infer_book_label(str(val), str(r.get("book_label") or ""))))
             elif key == "website" and val:
                 sheet_row.append(hyperlink_formula(str(val), clean_domain(str(val))))
             else:
@@ -450,15 +553,23 @@ def create_and_format_google_sheet(
         create_out = run_cli_with_retry(["gsheets", "mutate", "create", "--title", title, "--json"])
         sheet_id, sheet_url = parse_created_sheet(create_out)
 
-    # 2. Rename Sheet1 -> Places (ignore if already named Places)
+    # 2. Rename Sheet1 -> Ranked Picks (ignore if already named Ranked Picks)
+    tab_name = "Ranked Picks"
     try:
-        run_cli_with_retry(["gsheets", "mutate", "rename-sheet", sheet_id, "--sheet-id", "0", "--title", "Places"])
+        run_cli_with_retry(["gsheets", "mutate", "rename-sheet", sheet_id, "--sheet-id", "0", "--title", tab_name])
     except RuntimeError:
         pass
 
-    # 3. Write all rows in a single batch call (evaluates =HYPERLINK formulas & numbers)
+    # 3. Clear & write all rows in a single batch call (evaluates =HYPERLINK formulas & numbers)
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
-        json.dump([{"op": "write", "range": "Places!A1", "data": matrix}], tf, ensure_ascii=False)
+        json.dump(
+            [
+                {"op": "clear", "range": f"'{tab_name}'!A1:Z200"},
+                {"op": "write", "range": f"'{tab_name}'!A1", "data": matrix},
+            ],
+            tf,
+            ensure_ascii=False,
+        )
         batch_path = Path(tf.name)
     try:
         run_cli_with_retry(["gsheets", "mutate", "batch", sheet_id, "-f", str(batch_path)])
@@ -505,14 +616,18 @@ def create_and_format_google_sheet(
         ["gsheets", "mutate", "autosize", sheet_id, "--sheet-id", "0", "--start-col", "0", "--end-col", str(ncols)]
     )
     width_overrides = {
-        "place": 220,
-        "rating": 75,
-        "reviews": 85,
-        "hours": 240,
-        "address": 240,
-        "notes": 260,
-        "maps_url": 120,
-        "website": 170,
+        "place": 210,
+        "neighborhood": 145,
+        "category": 190,
+        "rating": 70,
+        "reviews": 80,
+        "availability": 300,
+        "book_url": 120,
+        "notes": 270,
+        "hours": 230,
+        "address": 225,
+        "website": 155,
+        "michelin": 140,
     }
     for idx, (key, _) in enumerate(cols):
         if key in width_overrides:
@@ -564,6 +679,16 @@ def main() -> int:
         action="store_true",
         help="Include personal Saved/Taste Index columns (omitted by default so sheets stay shareable)",
     )
+    parser.add_argument(
+        "--availability-col",
+        default="Availability",
+        help="Header label for the unified availability column (e.g., 'Sun Dec 20 (6p) Availability')",
+    )
+    parser.add_argument(
+        "--preserve-order",
+        action="store_true",
+        help="Preserve input row order (e.g., agent Taste-DNA ranking) instead of sorting by raw rating",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Write cleaned CSV and print preview without calling gsheets/gdrive")
     args = parser.parse_args()
 
@@ -585,8 +710,9 @@ def main() -> int:
         sys.stderr.write("No valid place rows found in input.\n")
         return 1
 
-    rows = sort_rows(rows)
-    cols = build_columns(rows, include_taste=args.include_taste)
+    if not args.preserve_order and not any(r.get("book_url") for r in rows):
+        rows = sort_rows(rows)
+    cols = build_columns(rows, include_taste=args.include_taste, availability_col=args.availability_col)
     write_clean_csv(clean_csv_path, rows, cols)
     matrix = build_sheet_matrix(rows, cols)
 
