@@ -148,11 +148,12 @@ python3 <skill-dir>/scripts/place_scout.py search \
 
 - **Default Drive folder:** Pass `--folder-id` using the user's **`AI AGY`** Drive folder ID from their local personal rules at runtime (or a specific Trip subfolder if the search is for a trip). Never hardcode private Drive folder IDs inside this skill or share the parent `AI AGY` folder itself.
 - **Shareable by default:** `export_sheet.py` omits personal Taste Index / Apple Notes columns by default so every Google Sheet is safe to share with friends; pass `--include-taste` only if the user explicitly wants personal saved-favorite tags inside the sheet.
+- **Always Include Vetted Finalists on Tab 1 (Mandatory):** When a scout combines `place_scout.py` Fast Mode with curated web picks, live reservation checks (`/xi-reservation`), or 60-day review audits, **never leave the Google Sheet with only the raw Fast Mode sweep**. Always place a formatted **`Vetted Finalists`** tab at index `0` containing 100% of the vetted venues presented in chat (rank/status, live availability or closed-day status, cuisine/Michelin, booking policy, and clickable `=HYPERLINK` Booking + Google Maps links), keeping the broader Google Maps sweep on Tab 2. Keep all tabs shareable and free of personal calendar obligations or Apple Notes/Taste Index dumps.
 - **Dry-run mode:** Pass `--dry-run` to generate only the cleaned local CSV and preview JSON without creating a Google Sheet.
 
 ## Output Checklist
 
-1. Include the clickable **Google Sheet link** whenever CSV/search results are exported.
+1. Include the clickable **Google Sheet link** whenever CSV/search results are exported, verifying that **every vetted/recommended venue from chat** is present on the primary tab (`Vetted Finalists`) rather than omitted by a raw upstream scrape.
 2. Whenever referencing any local file (raw CSV or cleaned `*_clean.csv`), display the **full absolute local file path** visibly in backticks alongside its clickable `file://` link.
 3. Include a clickable **Google Maps link** (`maps_link`) for **every** recommended venue and paired bar mentioned in chat.
 4. Explicitly flag **closed days** and **closing times** relevant to the user's target night(s).
