@@ -452,9 +452,15 @@ def cmd_search(args: argparse.Namespace) -> int:
         for p in raw_pairs:
             if args.pair_strict_bars and not is_drinking_venue(p):
                 continue
-            if (p.get("review_rating") or 0) < args.pair_min_rating:
-                continue
-            if (p.get("review_count") or 0) < args.pair_min_reviews:
+            pr = float(p.get("review_rating") or 0.0)
+            pc = int(p.get("review_count") or 0)
+            pair_established = pr >= args.pair_min_rating and pc >= args.pair_min_reviews
+            pair_new_opening = (
+                not args.no_new_openings
+                and pr >= max(args.pair_min_rating, args.new_min_rating)
+                and pc >= args.new_min_reviews
+            )
+            if not (pair_established or pair_new_opening):
                 continue
             pair_places.append(p)
 
@@ -475,7 +481,14 @@ def cmd_search(args: argparse.Namespace) -> int:
             continue
         if cat_exclude and any(ex in cat.lower() for ex in cat_exclude):
             continue
-        if rating < args.min_rating or reviews < args.min_reviews:
+        is_established = rating >= args.min_rating and reviews >= args.min_reviews
+        is_new_opening = (
+            not args.no_new_openings
+            and rating >= args.new_min_rating
+            and reviews >= args.new_min_reviews
+            and reviews < args.min_reviews
+        )
+        if not (is_established or is_new_opening):
             continue
         if args.min_lat is not None and lat < args.min_lat:
             continue
@@ -503,6 +516,7 @@ def cmd_search(args: argparse.Namespace) -> int:
             "category": cat,
             "rating": rating,
             "reviews": reviews,
+            "new_opening": is_new_opening,
             "address": addr,
             "lat": round(lat, 6),
             "lon": round(lon, 6),
@@ -598,8 +612,9 @@ def cmd_search(args: argparse.Namespace) -> int:
                 pcl = f" *(closed {','.join(top_p['closed_on'])})*" if top_p["closed_on"] else ""
                 pair_parts.append(f"[{top_p['title']}]({top_p['maps_link']}) (★{top_p['rating']}, {top_p['walk_min']}m{pcl})")
             pair_txt = " · ".join(pair_parts) if pair_parts else "—"
+            new_badge = " *(New)*" if x.get("new_opening") else ""
             print(
-                f"| [{x['title']}]({x['maps_link']}) | {x['category']} | {m_txt} | {sv_txt} | "
+                f"| [{x['title']}]({x['maps_link']}){new_badge} | {x['category']} | {m_txt} | {sv_txt} | "
                 f"★{x['rating']} ({x['reviews']:,}) | {cl_txt} | {pair_txt} |"
             )
     else:
@@ -651,6 +666,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--refresh-michelin", action="store_true")
     s.add_argument("--min-rating", type=float, default=4.3)
     s.add_argument("--min-reviews", type=int, default=50)
+    s.add_argument("--new-min-rating", type=float, default=4.5, help="Min rating for recent/low-review openings (default: 4.5)")
+    s.add_argument("--new-min-reviews", type=int, default=15, help="Min reviews for recent/low-review openings (default: 15)")
+    s.add_argument("--no-new-openings", action="store_true", help="Disable automatic inclusion of high-rated low-review new openings")
     s.add_argument("--address-contains", help="Keep only addresses containing this substring (e.g. 'New York, NY 100')")
     s.add_argument("--exclude-categories", help="Comma-separated category substrings to drop")
     s.add_argument("--min-lat", type=float)
