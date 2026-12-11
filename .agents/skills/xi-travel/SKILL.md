@@ -130,11 +130,14 @@ python3 <skill-dir>/scripts/sheet_writer.py write \
 - **Tab 2 — `Qualifying`**: Listings passing every hard filter, sorted by **`Per Person (USD @ base)` ascending** (ties broken by primary drive time).
 - **Tab 3 — `Full Market Scan (All N)`**: Every scanned listing with `Qualifies` (`YES` / `NO`) and exact fail reason.
 - **Independent Agent Rating (Required):** Every listing receives an **`Agent Rating (1–10)`** (`agent_rating` + `agent_rationale`, rendered as `X.X/10 — <1-line why>`) independently weighing all of the user's trip criteria (value per person, real-bed comfort & room privacy, bathroom ratio, proximity/shuttle to the primary destination, amenities like private/shared hot tubs, review strength, and cancellation terms) to show what the agent recommends.
-- **Clean Columns (Primary Target Only by Default):** `Title · Agent Rating (1–10) · Location · Estimated Address (Near Road, Town) · [To <Primary Target> (...)] · Qualifies · Stretch Max (Base -> Stretch) · Baths (G/B) · Big Beds · Sleeps · Stay Total (USD) · Per Night (USD) · Per Person (USD @ Base) · Rating · Cancellation · Bed Breakdown · Notes · Link`.
+- **Clean Columns (Primary Target Only by Default):** `Title (Airbnb Link) · Agent Rating (1–10) · Location · Estimated Address (Near Road, Town) · [To <Primary Target> (...)] · Qualifies · Stretch Max (Base -> Stretch) · Baths (G/B) · Big Beds · Sleeps · Stay Total (USD) · Per Night (USD) · Per Person (USD @ Base) · Rating · Cancellation · Bed Breakdown · Notes`.
+  - **Column A (`Title`) is the clickable Airbnb link:** `=HYPERLINK("<airbnb_url>", "<Title>")` — no redundant trailing `Link` column.
+  - **Bathroom detection:** Always extract numeric `bathrooms` (e.g., `2`, `2.5`, `4.5`; `half-bath` = `0.5`) from the overview subtitle (`X guests · Y bedrooms · Z beds · W baths`), search card text, or embedded HTML JSON so `Baths (G/B)` is always populated.
   - **Omit `Est. GPS` and `Nearest Target`** from the Google Sheet (keep coordinates in `<scratch>/trip_enriched.json` for zero-rescrape follow-ups).
   - **Only include distance columns for explicitly requested target(s)** — default to the **primary destination only** unless the user asks for additional targets.
 - **Target cell formula:** `=HYPERLINK("<gmaps dir link>", "<X.X> mi / ~<Y> min <Dir>[ · winter route]")` (written via `gsheets mutate batch --value-input USER_ENTERED`, with frozen header row & auto-sized columns).
-- **Verify formulas:** Spot-check with `gsheets readonly read <SHEET_ID> "Qualifying!A1:Z5" --value-render-option FORMULA`.
+- **Collaborative Sharing (Mandatory):** After running the pre-output privacy scrub (zero personal PII), automatically set **anyone with the link can edit** (`gdrive mutate share <FILE_ID> --type anyone --role writer`) on every Google Sheet and companion Doc created by `/xi-travel`.
+- **Verify formulas:** Spot-check with `gsheets readonly read <SHEET_ID> "Qualifying!A1:Z5" --value-render-option FORMULA` (verifying both Column A title hyperlinks and target route hyperlinks).
 - **Multi-window trips:** Write one 3-tab sheet per date window into the trip's Drive folder plus a `PROJECT_STATUS.md` comparing top picks across windows.
 
 ---

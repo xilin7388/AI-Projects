@@ -426,11 +426,27 @@ def compute_capacity(
         stretch_badge = f"Max {cap_stretch} (base only)"
 
     baths = item.get("bathrooms")
+    if baths is None:
+        baths = item.get("baths")
+    if isinstance(baths, str):
+        bm = re.search(r"(\d+(?:\.\d+)?)", baths)
+        baths = float(bm.group(1)) if bm else (0.5 if "half" in baths.lower() else None)
+    if baths is None:
+        for field in ("overview", "card_text", "notes", "title", "bed_breakdown"):
+            val = item.get(field) or ""
+            bm = re.search(r"(\d+(?:\.\d+)?)\s*(?:private\s+|shared\s+)?(?:baths?|ba\b)", str(val), re.I)
+            if bm:
+                baths = float(bm.group(1))
+                break
+            if re.search(r"\bhalf[- ]bath\b", str(val), re.I):
+                baths = 0.5
+                break
     baths_str = ""
     guests_per_bath = None
     if isinstance(baths, (int, float)) and baths > 0:
-        guests_per_bath = round(base_group / float(baths), 1)
-        b_disp = int(baths) if float(baths).is_integer() else baths
+        baths = float(baths)
+        guests_per_bath = round(base_group / baths, 1)
+        b_disp = int(baths) if baths.is_integer() else baths
         baths_str = f"{b_disp} ({guests_per_bath:.1f}/bath)"
 
     return {
@@ -442,6 +458,7 @@ def compute_capacity(
         "sleeps_real_max": cap_real,
         "sleeps_stretch_max": cap_stretch,
         "stretch_badge": stretch_badge,
+        "bathrooms": baths,
         "guests_per_bath": guests_per_bath,
         "baths_display": baths_str,
     }

@@ -16,6 +16,7 @@ Subcommands:
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,15 @@ from geo import compute_capacity  # noqa: E402
 
 def sanitize_title(text: str) -> str:
     return (text or "").replace("/", "-").replace("|", "-").strip()
+
+
+def format_title_cell(title: str, url: str) -> str:
+    clean = sanitize_title(title)
+    if not url:
+        return clean
+    safe_url = url.replace('"', '""')
+    safe_title = clean.replace('"', '""')
+    return f'=HYPERLINK("{safe_url}", "{safe_title}")'
 
 
 def format_target_cell(route: dict | None) -> str:
@@ -166,7 +176,6 @@ def build_workbook(data: dict) -> dict:
             "Cancellation",
             "Bed Breakdown",
             "Notes",
-            "Link",
         ]
     )
 
@@ -189,6 +198,8 @@ def build_workbook(data: dict) -> dict:
             item["sleeps_comfortable"] = cap["sleeps_comfortable"]
             item["sleeps_stretch_max"] = cap["sleeps_stretch_max"]
             item["stretch_badge"] = cap["stretch_badge"]
+            if cap.get("bathrooms") is not None:
+                item["bathrooms"] = cap["bathrooms"]
             if cap["baths_display"]:
                 item["baths_display"] = cap["baths_display"]
                 item["guests_per_bath"] = cap["guests_per_bath"]
@@ -228,7 +239,7 @@ def build_workbook(data: dict) -> dict:
 
         row = (
             [
-                sanitize_title(item.get("title", "")),
+                format_title_cell(item.get("title", ""), item.get("url", "")),
                 agent_cell,
                 item.get("location", ""),
                 item.get("estimated_address", ""),
@@ -247,7 +258,6 @@ def build_workbook(data: dict) -> dict:
                 item.get("cancellation", ""),
                 item.get("bed_breakdown", ""),
                 notes,
-                item.get("url", ""),
             ]
         )
         enriched_rows.append(
@@ -341,13 +351,18 @@ def write_to_gsheets(
     title: str,
     sheet_id: str | None = None,
     drive_folder_id: str | None = None,
+    share_anyone_edit: bool = True,
 ) -> dict:
     created_new = False
     if not sheet_id:
         cmd = ["gsheets", "mutate", "create", "--title", title, "--json"]
         out = subprocess.check_output(cmd, text=True)
-        created = json.loads(out)
-        sheet_id = created.get("spreadsheetId") or created.get("id")
+        try:
+            created = json.loads(out)
+            sheet_id = created.get("spreadsheetId") or created.get("id")
+        except Exception:
+            m = re.search(r"([a-zA-Z0-9_-]{25,})", out)
+            sheet_id = m.group(1) if m else None
         if not sheet_id:
             raise RuntimeError(f"Could not parse spreadsheetId from gsheets create: {out}")
         created_new = True
@@ -404,11 +419,19 @@ def write_to_gsheets(
         )
         if drive_folder_id:
             subprocess.run(
-                ["gdrive", "mutate", "mv", sheet_id, "--parent", drive_folder_id],
+                ["gdrive", "mutate", "mv", sheet_id, drive_folder_id],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 check=False,
             )
+
+    if share_anyone_edit:
+        subprocess.run(
+            ["gdrive", "mutate", "share", sheet_id, "--type", "anyone", "--role", "writer"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
 
     for tab in workbook["tabs"]:
         tname = tab["name"]

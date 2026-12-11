@@ -67,6 +67,17 @@ function extractAirbnbListingDetails(bbox) {
     if (bdM) airbnbBedsCount = parseInt(bdM[1], 10);
     if (baM) bathrooms = parseFloat(baM[1]);
   }
+  if (bathrooms === null) {
+    const rawHtml = document.documentElement.innerHTML || "";
+    const jsonBa =
+      rawHtml.match(/"bathroomLabel"\s*:\s*"(\d+(?:\.\d+)?)\s*(?:private\s+|shared\s+)?baths?/i) ||
+      rawHtml.match(/"bathrooms"\s*:\s*(\d+(?:\.\d+)?)/i);
+    if (jsonBa) {
+      bathrooms = parseFloat(jsonBa[1]);
+    } else if (/\bhalf[- ]bath\b/i.test(bodyText)) {
+      bathrooms = 0.5;
+    }
+  }
 
   // Sleeping arrangements section (room-by-room)
   const sleepSection =
