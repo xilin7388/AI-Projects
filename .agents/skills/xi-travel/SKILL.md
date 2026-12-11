@@ -122,8 +122,8 @@ What `geo.py enrich` performs automatically:
 ```bash
 python3 <skill-dir>/scripts/sheet_writer.py write \
   --input <scratch>/trip_enriched.json \
-  --title "<Area> Airbnbs — <Dates> (<Base> Guests)" \
-  --drive-folder "<OPTIONAL_DRIVE_FOLDER_ID>"
+  --title "[<Base>p] <Mon D-D> · <ShortTrip>" \
+  --drive-folder "<AIRBNBS_SUBFOLDER_ID>"
 ```
 
 - **Tab 1 — `Search Logic & Methodology`**: Trip parameters (base + stretch headcount, filters, qualifying & stretch-compatible counts), verified target coordinates, extra-guest fee caveat, location estimate logic, and top 5 listing notes.
@@ -136,9 +136,12 @@ python3 <skill-dir>/scripts/sheet_writer.py write \
   - **Omit `Est. GPS` and `Nearest Target`** from the Google Sheet (keep coordinates in `<scratch>/trip_enriched.json` for zero-rescrape follow-ups).
   - **Only include distance columns for explicitly requested target(s)** — default to the **primary destination only** unless the user asks for additional targets.
 - **Target cell formula:** `=HYPERLINK("<gmaps dir link>", "<X.X> mi / ~<Y> min <Dir>[ · winter route]")` (written via `gsheets mutate batch --value-input USER_ENTERED`, with frozen header row & auto-sized columns).
-- **Collaborative Sharing (Mandatory):** After running the pre-output privacy scrub (zero personal PII), automatically set **anyone with the link can edit** (`gdrive mutate share <FILE_ID> --type anyone --role writer`) on every Google Sheet and companion Doc created by `/xi-travel`.
+- **Collaborative Sharing (Mandatory):** After running the pre-output privacy scrub (zero personal PII), automatically set **anyone with the link can edit** (`gdrive mutate share <FILE_ID> --type anyone --role writer`) on every individual Google Sheet and companion Doc created by `/xi-travel` (keep parent trip folders and `_Archive/` private by default).
 - **Verify formulas:** Spot-check with `gsheets readonly read <SHEET_ID> "Qualifying!A1:Z5" --value-render-option FORMULA` (verifying both Column A title hyperlinks and target route hyperlinks).
-- **Multi-window trips:** Write one 3-tab sheet per date window into the trip's Drive folder plus a `PROJECT_STATUS.md` comparing top picks across windows.
+- **Trip Folder, Mobile-First Naming & Auto-Archiving:**
+  - Save active Airbnb sheets inside `Travel / <Trip Name Year> / Airbnbs/` (with `PROJECT_STATUS.md` at `Travel / <Trip Name Year>/`).
+  - Use **iOS-friendly front-loaded titles** so key details fit inside the first ~24–29 characters: **`[<Guests>p] <Mon D-D> · <ShortTrip>`** (optional compact filter tag after dates, e.g., `[10-12p] Feb 5-10 (HotTub) · Steamboat`).
+  - When headcount or core search criteria pivot (e.g., `6p` → `10-12p`), automatically move superseded sheets into `Airbnbs/_Archive/` so `Airbnbs/` only shows active options on mobile.
 
 ---
 
