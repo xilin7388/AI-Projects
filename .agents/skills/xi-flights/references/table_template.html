@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1 w-full min-w-0">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
+      <div class="text-base font-semibold">Jan 11 (Mon), 2027 · Origin (ORG) → Destination (DST)</div>
+      <div class="text-sm text-[var(--muted-foreground)]">Ranked by Overall Score</div>
+    </div>
+
+    <table class="w-full table-fixed border-collapse text-left">
+      <colgroup>
+        <col style="width: 21%;" />
+        <col style="width: 27%;" />
+        <col style="width: 25%;" />
+        <col style="width: 8%;" />
+        <col style="width: 19%;" />
+      </colgroup>
+      <thead>
+        <tr class="border-b border-[var(--card-border)] text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
+          <th class="py-2.5 pr-2 font-medium">Flight</th>
+          <th class="py-2.5 px-2 font-medium">Schedule &amp; Stop</th>
+          <th class="py-2.5 px-2 font-medium">Cost (All Points)</th>
+          <th class="py-2.5 px-1 font-medium text-center">Score</th>
+          <th class="py-2.5 pl-2 font-medium">Why</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-[var(--card-border)] text-sm leading-snug">
+        <tr class="align-top">
+          <td class="py-3 pr-2 break-words">
+            <div class="font-semibold"><a href="BOOKING_URL" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline">Airline Name ↗</a></div>
+            <div class="text-[var(--muted-foreground)]">(Payment Method) · <span class="font-mono">FLT#</span> Cabin</div>
+          </td>
+          <td class="py-3 px-2 break-words">
+            <div class="font-medium">Jan 11 (Mon) 10:55p <span class="text-[var(--muted-foreground)]">ORG</span></div>
+            <div class="pl-3 text-[var(--primary)] font-semibold">↳ 2h 30m in HUB</div>
+            <div class="font-medium">Jan 12 (Tue) 10:55a <span class="text-[var(--muted-foreground)]">DST · 24h 00m</span></div>
+          </td>
+          <td class="py-3 px-2 break-words">
+            <div class="font-semibold">Primary Cost</div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">Other Points / Cash Options</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Points earned: ~X.Xk Card</div>
+          </td>
+          <td class="py-3 px-1 text-center">
+            <span class="inline-block px-2 py-0.5 rounded-full font-semibold text-sm bg-[var(--card)] border border-[var(--success)] text-[var(--success)]">9.2</span>
+          </td>
+          <td class="py-3 pl-2 text-[var(--muted-foreground)] break-words">
+            Concise 1-sentence rationale.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>
