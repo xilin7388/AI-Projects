@@ -7,53 +7,83 @@
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
   <div class="py-1 w-full min-w-0">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 border-b border-[var(--card-border)]">
-      <div class="text-base font-semibold">Jan 11 (Mon), 2027 · Origin (ORG) → Destination (DST)</div>
-      <div class="text-sm text-[var(--muted-foreground)]">Ranked by Overall Score</div>
+    <!-- 3-Tab Header (for Round-Trip; omit tabs for One-Way) -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+        <button id="tab-rt" onclick="switchTab('rt')" class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">
+          Best Combos · Total RT
+        </button>
+        <button id="tab-out" onclick="switchTab('out')" class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--card-border)]">
+          Outbound · Mon DD
+        </button>
+        <button id="tab-ret" onclick="switchTab('ret')" class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--card-border)]">
+          Return · Mon DD
+        </button>
+      </div>
+      <div class="text-xs text-[var(--muted-foreground)]">Cabin · Ranked by Overall Score</div>
     </div>
 
-    <table class="w-full table-fixed border-collapse text-left">
-      <colgroup>
-        <col style="width: 21%;" />
-        <col style="width: 27%;" />
-        <col style="width: 25%;" />
-        <col style="width: 8%;" />
-        <col style="width: 19%;" />
-      </colgroup>
-      <thead>
-        <tr class="border-b border-[var(--card-border)] text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
-          <th class="py-2.5 pr-2 font-medium">Flight</th>
-          <th class="py-2.5 px-2 font-medium">Schedule &amp; Stop</th>
-          <th class="py-2.5 px-2 font-medium">Cost (All Points)</th>
-          <th class="py-2.5 px-1 font-medium text-center">Score</th>
-          <th class="py-2.5 pl-2 font-medium">Why</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-[var(--card-border)] text-sm leading-snug">
-        <tr class="align-top">
-          <td class="py-3 pr-2 break-words">
-            <div class="font-semibold"><a href="BOOKING_URL" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline">Airline Name ↗</a></div>
-            <div class="text-[var(--muted-foreground)]">(Payment Method) · <span class="font-mono">FLT#</span> Cabin</div>
-          </td>
-          <td class="py-3 px-2 break-words">
-            <div class="font-medium">Jan 11 (Mon) 10:55p <span class="text-[var(--muted-foreground)]">ORG</span></div>
-            <div class="pl-3 text-[var(--primary)] font-semibold">↳ 2h 30m in HUB</div>
-            <div class="font-medium">Jan 12 (Tue) 10:55a <span class="text-[var(--muted-foreground)]">DST · 24h 00m</span></div>
-          </td>
-          <td class="py-3 px-2 break-words">
-            <div class="font-semibold">Primary Cost</div>
-            <div class="text-[var(--muted-foreground)] mt-0.5">Other Points / Cash Options</div>
-            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Points earned: ~X.Xk Card</div>
-          </td>
-          <td class="py-3 px-1 text-center">
-            <span class="inline-block px-2 py-0.5 rounded-full font-semibold text-sm bg-[var(--card)] border border-[var(--success)] text-[var(--success)]">9.2</span>
-          </td>
-          <td class="py-3 pl-2 text-[var(--muted-foreground)] break-words">
-            Concise 1-sentence rationale.
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- TAB 1 (DEFAULT): BEST COMBOS · TOTAL RT COST -->
+    <div id="panel-rt" class="w-full overflow-x-auto">
+      <table class="w-full table-fixed border-collapse text-left">
+        <colgroup>
+          <col style="width: 21%;" />
+          <col style="width: 27%;" />
+          <col style="width: 25%;" />
+          <col style="width: 8%;" />
+          <col style="width: 19%;" />
+        </colgroup>
+        <thead>
+          <tr class="border-b border-[var(--card-border)] text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
+            <th class="py-2 pr-2 font-medium">Flight &amp; Ticket Type</th>
+            <th class="py-2 px-2 font-medium">Schedule &amp; Stop</th>
+            <th class="py-2 px-2 font-medium">Total RT Cost (All Points)</th>
+            <th class="py-2 px-1 font-medium text-center">Score</th>
+            <th class="py-2 pl-2 font-medium">Why</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--card-border)] text-xs leading-snug">
+          <!-- Example: Multi-City RT · 1 PNR (blue), Single RT · 1 PNR (green), 2 Separate OWs (amber) -->
+          <tr class="align-top">
+            <td class="py-2.5 pr-2 break-words">
+              <div class="font-semibold"><a href="BOOKING_URL" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] hover:underline">Airline Name ↗</a></div>
+              <div class="mt-0.5"><span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[var(--card)] border border-[var(--primary)] text-[var(--primary)]">Multi-City RT · 1 PNR</span></div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">(Amex Plat 5x RT) · <span class="font-mono">FLT1 / FLT2</span> Econ</div>
+            </td>
+            <td class="py-2.5 px-2 break-words space-y-1">
+              <div><span class="font-semibold text-[var(--muted-foreground)]">OUT</span> Mon DD (Day) H:MMa ORG → <span class="text-[var(--primary)] font-semibold">1h15m HUB</span> → H:MMp DST</div>
+              <div><span class="font-semibold text-[var(--muted-foreground)]">RET</span> Mon DD (Day) H:MMa DST → <span class="text-[var(--success)] font-semibold">Nonstop</span> → H:MMp ORG2</div>
+            </td>
+            <td class="py-2.5 px-2 break-words">
+              <div class="font-semibold">Cash ~$539 RT Total</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">$190 out + $349 back · Points: 60.5k UA + $11</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Points earned: ~2.7k MR (Plat 5x)</div>
+            </td>
+            <td class="py-2.5 px-1 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-full font-semibold bg-[var(--card)] border border-[var(--success)] text-[var(--success)]">9.2</span>
+            </td>
+            <td class="py-2.5 pl-2 text-[var(--muted-foreground)] break-words">
+              Concise 1-sentence rationale covering RT 1-PNR benefits, timing, and value.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- TAB 2 & TAB 3: OUTBOUND / RETURN SINGLE-LEG TABLES -->
+    <div id="panel-out" class="w-full overflow-x-auto hidden"></div>
+    <div id="panel-ret" class="w-full overflow-x-auto hidden"></div>
   </div>
+
+  <script>
+    function switchTab(which) {
+      const activeCls = 'px-2.5 py-1 rounded text-xs font-semibold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]';
+      const inactiveCls = 'px-2.5 py-1 rounded text-xs font-semibold cursor-pointer bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--card-border)]';
+      ['rt', 'out', 'ret'].forEach((k) => {
+        document.getElementById('tab-' + k).className = (k === which) ? activeCls : inactiveCls;
+        document.getElementById('panel-' + k).classList.toggle('hidden', k !== which);
+      });
+    }
+  </script>
 </body>
 </html>

@@ -33,11 +33,15 @@ End-to-end flight & award research plus inline Generative UI comparison table re
 
 ### Step 1: Cash Baseline & Live Schedules (Google Flights)
 - Delegate to the `browser` subagent to search **Google Flights** for the requested route/dates (default origin `JFK,LGA`, max 1 stop).
+- For **round-trip** searches, always check **all three pricing structures** so same-airline benefits are never missed:
+  1. **Same-airline Round-Trip** (`ORG ↔ DST` on 1 PNR),
+  2. **Same-airline Multi-City / Open-Jaw RT** whenever outbound and return use different co-terminal airports on the same carrier (e.g., `LGA → DST` + `DST → EWR` on United — still **1 PNR**, qualifying for Amex Platinum 5x MR + RT trip insurance and unified disruption rebooking),
+  3. **Individual One-Ways** (for mixed-airline pairings).
 - Extract real, live data only — never fabricate prices, schedules, or flight numbers:
   - Airline, flight number(s), cabin, aircraft (when shown)
   - Exact departure & arrival timestamps with explicit calendar dates
   - Layover airport(s), layover duration(s), and total travel time
-  - Cash price (specify one-way vs. round-trip) and direct booking/Google Flights URL
+  - Cash price (explicitly distinguishing **Single RT**, **Multi-City RT**, and **One-Way** fares) and direct booking/Google Flights URL
 
 ### Step 2: Award Availability (PointsYeah / Seats.aero)
 - Delegate to the `browser` subagent (can run in parallel with Step 1) to check free award availability on **PointsYeah** and/or **Seats.aero** for the same dates and cabins:
@@ -58,22 +62,28 @@ Always present the final comparison as an **inline Generative UI HTML artifact**
 1. Read [references/table_template.html](references/table_template.html) for the exact markup and theme variables.
 2. Save the populated self-contained `.html` file in the conversation's artifact directory with `ArtifactMetadata: { UserFacing: true, RequestFeedback: false }` and embed it inline with `<agent-embed src="file:///.../flight_table.html"></agent-embed>`.
 3. Follow every formatting rule strictly:
+   - **One-Way vs. Round-Trip Widget Mode:**
+     - **One-way searches:** Render a single-tab table showing one-way total cost.
+     - **Round-trip searches:** Render a **3-tab interactive widget** — **Tab 1 (`Best Combos · Total RT`, active by default)** showing complete end-to-end trip pairings ranked by Overall Score, plus **Tab 2 (`Outbound`)** and **Tab 3 (`Return`)** for leg-by-leg inspection.
    - **Theme & Layout:** Tailwind CDN (`https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js`), flush `<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">`, **semantic theme variables only** (`--foreground`, `--muted-foreground`, `--card`, `--card-border`, `--primary`, `--link`, `--success`, `--warning`, `--error`), and `w-full table-fixed border-collapse text-left` with `<colgroup>` widths **`21%`, `27%`, `25%`, `8%`, `19%`** and `break-words`.
    - **Column 1 — `Flight` (`21%`):**
-     - Line 1: Clickable airline link (`Airline ↗`) to buy/search that flight.
-     - Line 2 (muted): `(Recommended payment method) · <span class="font-mono">Flight #</span> Cabin`.
+     - Line 1: Clickable airline link (`Airline ↗`) to buy/search that flight/combo.
+     - Line 2: **Ticket-Type Pill Badge** (required on round-trip combos):
+       - `Single RT · 1 PNR` (`--success` green) — same airline, same airports → auto-recommends **Amex Platinum 5x MR** + RT trip insurance.
+       - `Multi-City RT · 1 PNR` (`--primary` blue) — same airline, co-terminal open-jaw booked as 1 Multi-City ticket → auto-recommends **Amex Platinum 5x MR** + 1-PNR RT protection.
+       - `2 Separate OWs` (`--warning` amber) — mixed airlines / separate tickets → auto-recommends **Chase Sapphire Preferred 2x UR** for one-way trip-delay/baggage coverage.
+     - Line 3 (muted): `(Recommended payment method) · <span class="font-mono">Flight #</span> Cabin`.
    - **Column 2 — `Schedule & Stop` (`27%`):**
-     - Line 1: `Mon DD (Day) H:MMa/p ORG`
-     - Line 2 (indented `pl-3`, `--primary` semibold): `↳ Xh YYm in HUB` (or `↳ Nonstop`).
-     - Line 3: `Mon DD (Day) H:MMa/p DST · XXh YYm` — always explicit arrival date & day of week (**never** `+1`).
-   - **Column 3 — `Cost (All Points)` (`25%`):**
-     - Line 1 (bold): Primary recommended payment cost (e.g., `Bilt 130k + ~$250` or `Cash ~$1,084`).
-     - Line 2 (muted): All other currencies (`Amex MR`, `Chase UR`, `Bilt Rewards`, `Cash`); clearly note `0` where no partner award space exists.
-     - Line 3 (`text-xs text-[var(--muted-foreground)] mt-0.5`): `Points earned: ~X.Xk <Card>`.
+     - On single-leg tabs: Line 1 `Mon DD (Day) H:MMa/p ORG`, Line 2 indented `pl-3` `↳ Xh YYm in HUB` (or `↳ Nonstop`), Line 3 `Mon DD (Day) H:MMa/p DST · XXh YYm` — always explicit arrival date & day of week (**never** `+1`).
+     - On `Best Combos · Total RT` tab: Compact stacked `OUT:` and `RET:` blocks showing explicit date, airports, stop/nonstop, and duration per leg.
+   - **Column 3 — `Cost (Total / All Points)` (`25%`):**
+     - Line 1 (bold): **Total RT Cost** on `Best Combos` (`Cash ~$539 RT Total` or `Bilt 130k + ~$250 RT`); **One-Way Cost** on leg tabs.
+     - Line 2 (muted): Itemized leg split or RT savings (`$190 out + $349 back` / `Saves $112 vs 2 OWs`) + all other currencies (`Amex MR`, `Chase UR`, `Bilt Rewards`, `Cash`; clearly note `0` where no partner award space exists). On leg tabs, cross-reference `Pairs as RT: ~$XXX` when applicable.
+     - Line 3 (`text-xs text-[var(--muted-foreground)] mt-0.5`): `Points earned: ~X.Xk <Card>` for the **entire trip** (on `Best Combos`) or leg (on leg tabs).
    - **Column 4 — `Score` (`8%`, centered):**
      - Pill badge out of `10`: `>= 8.5` (`--success`), `8.0–8.4` (`--primary`), `7.0–7.9` (`--warning`), `< 7.0` (`--error`).
    - **Column 5 — `Why` (`19%`):**
-     - One crisp, scannable sentence covering value (¢/pt), aircraft/comfort, timing, and key trade-offs.
+     - One crisp, scannable sentence covering value (¢/pt), 1-PNR/RT benefits, timing, and key trade-offs.
 4. Keep prose around the embed brief: a 1–2 line top pick takeaway plus any positioning-flight or transfer-bonus callout.
 
 ---
