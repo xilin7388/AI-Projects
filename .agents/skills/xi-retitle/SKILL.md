@@ -2,11 +2,13 @@
 name: xi-retitle
 description: >-
   Generates or updates the current Antigravity conversation title to 2-4 words
-  in Title Case with a leading emoji and a locked anchor (emoji + first word)
-  that persists across topic pivots. Use ONLY when the user invokes /xi-retitle
-  or explicitly asks to rename, retitle, or update this conversation's title.
-  Don't trigger proactively during normal pivots, and don't use for renaming
-  files, code symbols, git branches, pull requests, or terminal window titles.
+  in Title Case with a leading emoji, a locked anchor (emoji + first word) that
+  persists across topic pivots, and an environment suffix (-- Local or -- Cloud),
+  and automatically applies it via the local Conversations API when available.
+  Use ONLY when the user invokes /xi-retitle or explicitly asks to rename,
+  retitle, or update this conversation's title. Don't trigger proactively during
+  normal pivots, and don't use for renaming files, code symbols, git branches,
+  pull requests, or terminal window titles.
 ---
 
 # Conversation Retitler (`/xi-retitle`)
@@ -21,25 +23,29 @@ sidebar.
 Every title MUST follow this exact format:
 
 ```text
-<Emoji> <AnchorWord> <DynamicTail>
+<Emoji> <AnchorWord> <DynamicTail> -- <Local|Cloud>
 ```
 
 1. **Single leading emoji + single space:** Exactly one common, widely
-   supported Unicode emoji followed by one ASCII space (`📕 Learning Slash Commands`,
-   not `📕Learning Slash Commands`). Avoid multi-emoji prefixes.
-2. **Word count (2–4 words total):** Count `<AnchorWord>` as Word 1, followed
-   by **1 to 3 words** in `<DynamicTail>` (minimum 2 words total, maximum 4
-   words total).
-3. **Title Case with acronym preservation:** Capitalize each word in Title
+   supported Unicode emoji followed by one ASCII space (`📕 Learning Slash Commands -- Local`,
+   not `📕Learning Slash Commands -- Local`). Avoid multi-emoji prefixes.
+2. **Word count (2–4 words for the title core):** Count `<AnchorWord>` as Word 1,
+   followed by **1 to 3 words** in `<DynamicTail>` (minimum 2 words, maximum 4
+   words — **excluding** the trailing `-- Local` / `-- Cloud` tag).
+3. **Environment suffix (Mandatory):** Always append `-- Local` or `-- Cloud` at
+   the end to indicate where the session is running:
+   - **`-- Local`** when running on local macOS desktop/CLI (`uname -s` = `Darwin` or local `$ANTIGRAVITY_LS_ADDRESS` present).
+   - **`-- Cloud`** when running in an Antigravity Cloud Remote VM / Web / iOS session.
+4. **Title Case with acronym preservation:** Capitalize each word in Title
    Case, while preserving standard acronyms and proper casing (e.g., `API`,
    `CLI`, `SQL`, `AGY`, `OAuth`, `iOS`, `GitHub`).
-4. **High signal, zero fluff:**
+5. **High signal, zero fluff:**
    - Omit filler words (`Chat`, `Conversation`, `Discussion`, `Session`,
      `Help`, `Question`, `Misc`, `Update`) and unnecessary articles/prepositions
      (`the`, `a`, `an`, `for`, `about`, `with`) unless essential for clarity.
-   - No trailing punctuation, quotes, colons, pipes, or markdown formatting.
-   - Never repeat `<AnchorWord>` inside `<DynamicTail>` (e.g., `🍔 Food Videos`,
-     never `🍔 Food Food Videos`).
+   - No trailing punctuation, quotes, colons, pipes, or markdown formatting (only the standard `-- Local` / `-- Cloud` suffix).
+   - Never repeat `<AnchorWord>` inside `<DynamicTail>` (e.g., `🍔 Food Videos -- Local`,
+     never `🍔 Food Food Videos -- Local`).
 
 ## Step 1: Resolve the Sticky Anchor (`<Emoji> <AnchorWord>`)
 
@@ -101,28 +107,29 @@ exchange).
 
 ## Step 3: Apply or Present the Title
 
-1. **Check for an official rename tool:** Inspect your active tool list for a
-   built-in or official MCP tool that directly sets the current conversation
-   title (such as `set_conversation_title`, `rename_conversation`, or
-   `update_conversation_title`).
-   - **If available:** Call it directly with the exact final title. Reply
-     briefly confirming the rename and include the `Anchor:` line below so
-     later runs preserve it.
-   - **If unavailable (current Antigravity default):** Do **not** edit internal
-     `.db` files, probe undocumented endpoints, or use GUI/browser automation.
-     Output the copy-ready response below so the user can apply it in one click.
-
-2. **Default response format (keep it minimal—no extra commentary):**
-
-   If the user did **not** ask for multiple options:
+1. **Auto-apply via the official local Conversations API (preferred when available):**
+   If `$ANTIGRAVITY_LS_ADDRESS`, `$ANTIGRAVITY_CSRF_TOKEN`, and `$ANTIGRAVITY_CONVERSATION_ID` are set in the shell (standard on Local Mac — see the built-in `conversations` skill):
+   - First check `GetConversation` if you need to read the existing live title's anchor.
+   - Apply the final title directly via `UpdateConversation`:
+     ```bash
+     curl -sS -X POST \
+       "http://$ANTIGRAVITY_LS_ADDRESS/product.v1.ConversationService/UpdateConversation" \
+       -H "Content-Type: application/json" \
+       -H "Connect-Protocol-Version: 1" \
+       -H "x-antigravity-csrf-token: $ANTIGRAVITY_CSRF_TOKEN" \
+       -d '{"conversationId": "'"$ANTIGRAVITY_CONVERSATION_ID"'", "annotations": {"title": "<Final Title>"}}'
+     ```
+   - Confirm the rename succeeded and include the `Anchor:` line below so later runs preserve it.
+2. **Fallback when no rename API is available (e.g., Cloud Remote VM):**
+   Do **not** edit internal `.db` files, probe undocumented endpoints, or use GUI/browser automation. Output the copy-ready response below so the user can apply it in one click:
 
    ```text
-   <Emoji> <AnchorWord> <DynamicTail>
+   <Emoji> <AnchorWord> <DynamicTail> -- <Local|Cloud>
    ```
 
    CLI:
    ```text
-   /rename <Emoji> <AnchorWord> <DynamicTail>
+   /rename <Emoji> <AnchorWord> <DynamicTail> -- <Local|Cloud>
    ```
 
    Anchor: `<Emoji> <AnchorWord>` *(locked — override with `/xi-retitle anchor: <Emoji> <Word>`)*
