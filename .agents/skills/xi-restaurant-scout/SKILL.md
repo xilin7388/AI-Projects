@@ -63,6 +63,8 @@ python3 <skill-dir>/scripts/taste_index.py status
 
 > **Critical Fast Mode Rule:** `google-maps-scraper -fast-mode` parses Google Maps *list* payloads. Always pass **category/type queries** (e.g., `"thai restaurant,korean restaurant"`, `"cocktail bar,speakeasy bar"`, `"specialty coffee,bakery"`), **never** single-venue exact names (which redirect to a single-place page and return empty in Fast Mode).
 
+> **Live Open-Status Rule (No Closed Venues):** If a candidate surfaced via web search does **not** appear in live `place_scout.py` Google Maps results—or has missing/unverified hours—treat that as a closure red flag and explicitly verify its live operational status (`open` vs. `temporarily closed` / `permanently closed`) before including it. Never invent `(est.)` ratings or assume open hours. **Silently exclude** any temporarily or permanently closed venue (do not list or mention it in the response unless the user specifically asked about it).
+
 ### Example A — Net-New Dinner + Nearby Saved Tier 1/2 Bars & New Bars
 
 ```bash
@@ -169,3 +171,4 @@ python3 <skill-dir>/scripts/place_scout.py search \
 4. Explicitly flag **closed days** and **closing times** relevant to the user's target night(s).
 5. **Include a `Taste Fit` column/assessment** in chat recommendation tables whenever the personal Taste Profile Index is available — give each venue a clear fit tier (e.g., `High / Strong / Medium / Low`) plus a concise 1-line rationale grounded in the user's Taste DNA (cuisine gravity, craft/hospitality level, vibe, or flavor profile) alongside whether it is **Michelin-tagged**, a **Saved Favorite** (with favorite drink reminders when pairing Tier 1/2 bars), a **New Opening** (`new_opening: true` / low review count), or **Net-New**.
 6. Keep any exported Google Sheet, Google Doc, or shareable summary strictly topic-scoped and free of personal PII, private note dumps, or local file paths (omit personal Taste Index / Taste Fit columns from shareable Sheets unless the user explicitly asks to include them).
+7. **Zero closed venues:** Confirm every recommended place is actively open (neither temporarily nor permanently closed) and silently omit any closed venues without mentioning them (unless the user explicitly asked about a specific venue).
