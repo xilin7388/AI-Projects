@@ -1,0 +1,348 @@
+{
+  "version": "1.0",
+  "global_anti_hype_rules": [
+    "TripAdvisor and English-only Instagram/TikTok hype alone never qualify a venue for top recommendations.",
+    "Always prioritize local-language platforms, MICHELIN Bib Gourmand/Stars (when covered), and native-language Google Maps reviews.",
+    "If local platform ratings or native-language Google reviews diverge from English/tourist hype (e.g., English avg >= 0.4 stars higher than local avg, or <20% local-language reviews in a non-English country), flag the divergence plainly and score the venue down."
+  ],
+  "countries": {
+    "thailand": {
+      "country": "Thailand",
+      "local_lang": "th",
+      "local_lang_name": "Thai",
+      "cities": [
+        "bangkok", "chiang mai", "chiang rai", "phuket", "krabi", "koh samui",
+        "pattaya", "hua hin", "ayutthaya", "hat yai", "khon kaen", "pai"
+      ],
+      "sources": [
+        {
+          "name": "Wongnai",
+          "weight": 9,
+          "domain": "wongnai.com",
+          "search_template": "site:wongnai.com \"{venue}\" {city}",
+          "role": "Thailand's primary local review platform (900k+ eateries, mostly Thai-language reviews). Best signal for where locals actually eat."
+        },
+        {
+          "name": "MICHELIN Guide Thailand",
+          "weight": 8,
+          "michelin_csv": true,
+          "role": "Bib Gourmand picks are the value street-food and local eatery shortlist; Stars/Selected for elevated dining."
+        },
+        {
+          "name": "Google Maps (Thai-language weighted)",
+          "weight": 7,
+          "gmaps_local_lang": "th",
+          "role": "Weight Thai-language reviews heavily over English reviews. A 4.2★ with many Thai reviews beats a 4.8★ English-only spot."
+        }
+      ],
+      "anti_hype_note": "A 4.2★ with heavy Thai reviews beats a 4.8★ English-only spot. Discount TripAdvisor and English IG hype."
+    },
+    "vietnam": {
+      "country": "Vietnam",
+      "local_lang": "vi",
+      "local_lang_name": "Vietnamese",
+      "cities": [
+        "ho chi minh city", "saigon", "hcmc", "hanoi", "da nang", "hoi an",
+        "hue", "nha trang", "phu quoc", "da lat", "hai phong", "can tho", "sapa", "ninh binh"
+      ],
+      "sources": [
+        {
+          "name": "Foody",
+          "weight": 9,
+          "domain": "foody.vn",
+          "search_template": "site:foody.vn \"{venue}\" {city}",
+          "role": "Vietnam's Yelp — where Vietnamese diners look up restaurants, local reviews, and real menu prices."
+        },
+        {
+          "name": "MICHELIN Guide Vietnam",
+          "weight": 8,
+          "michelin_csv": true,
+          "role": "Bib Gourmand for Hanoi, Ho Chi Minh City (Saigon), and Da Nang value picks; Stars/Selected for fine dining."
+        },
+        {
+          "name": "Riviu",
+          "weight": 7,
+          "domain": "riviu.vn",
+          "search_template": "site:riviu.vn \"{venue}\" {city}",
+          "role": "Vietnamese community review platform — strong second check for cafes, bakeries, and trendy local spots."
+        },
+        {
+          "name": "Google Maps (Vietnamese-language weighted)",
+          "weight": 7,
+          "gmaps_local_lang": "vi",
+          "role": "Weight Vietnamese-language reviews heavily over English tourist reviews."
+        }
+      ],
+      "anti_hype_note": "Cross-check Foody menu prices and Vietnamese reviews; flag and score down English-only tourist hype."
+    },
+    "japan": {
+      "country": "Japan",
+      "local_lang": "ja",
+      "local_lang_name": "Japanese",
+      "cities": [
+        "tokyo", "kyoto", "osaka", "fukuoka", "sapporo", "nagoya", "kobe",
+        "yokohama", "hiroshima", "nara", "kanazawa", "okinawa", "naha", "hakone", "kamakura", "niseko"
+      ],
+      "sources": [
+        {
+          "name": "Tabelog",
+          "weight": 9.5,
+          "domain": "tabelog.com",
+          "cli_tool": "tabelog-pp-cli",
+          "search_template": "site:tabelog.com \"{venue}\" {city}",
+          "role": "Japan's gold-standard local rating system (3.5+ is strong, 3.7+ is destination-worthy, 4.0+ is elite)."
+        },
+        {
+          "name": "MICHELIN Guide Japan",
+          "weight": 8.5,
+          "michelin_csv": true,
+          "role": "Bib Gourmand and Stars across Tokyo, Kyoto, Osaka, Nara, and regional guides."
+        },
+        {
+          "name": "Google Maps (Japanese-language weighted)",
+          "weight": 7,
+          "gmaps_local_lang": "ja",
+          "role": "Weight Japanese-language reviews heavily; ignore 4.9★ tourist-only English review farms."
+        }
+      ],
+      "anti_hype_note": "Never judge Japan by raw Google stars alone — a Tabelog 3.65+ with Japanese reviews beats a 4.8★ English-only spot."
+    },
+    "south_korea": {
+      "country": "South Korea",
+      "local_lang": "ko",
+      "local_lang_name": "Korean",
+      "cities": [
+        "seoul", "busan", "jeju", "incheon", "daegu", "gyeongju", "jeonju", "gangneung", "suwon"
+      ],
+      "sources": [
+        {
+          "name": "Naver Map / CatchTable",
+          "weight": 9,
+          "domain": "catchtable.co.kr",
+          "search_template": "\"{venue}\" {city} site:catchtable.co.kr OR \"네이버\" 리뷰",
+          "role": "Primary local Korean discovery, waitlist, and booking signal where locals actually review."
+        },
+        {
+          "name": "Blue Ribbon Survey",
+          "weight": 8.5,
+          "domain": "bluer.co.kr",
+          "search_template": "site:bluer.co.kr \"{venue}\"",
+          "role": "Korea's respected local restaurant guide (1–3 ribbons) covering traditional and modern Korean dining."
+        },
+        {
+          "name": "MICHELIN Guide Seoul & Busan",
+          "weight": 8,
+          "michelin_csv": true,
+          "role": "Bib Gourmand and Star selections in Seoul and Busan."
+        },
+        {
+          "name": "Google Maps (Korean-language weighted)",
+          "weight": 6.5,
+          "gmaps_local_lang": "ko",
+          "role": "Google Maps is heavily tourist-skewed in Korea; weight Korean-language reviews and corroborate with Naver/Blue Ribbon."
+        }
+      ],
+      "anti_hype_note": "Google Maps in Korea skews heavily foreign; always corroborate with CatchTable/Naver/Blue Ribbon."
+    },
+    "taiwan": {
+      "country": "Taiwan",
+      "local_lang": "zh-TW",
+      "local_lang_name": "Traditional Chinese",
+      "cities": [
+        "taipei", "taichung", "tainan", "kaohsiung", "hualien", "jiufen", "keelung"
+      ],
+      "sources": [
+        {
+          "name": "Google Maps (Traditional Chinese weighted)",
+          "weight": 8.5,
+          "gmaps_local_lang": "zh-TW",
+          "role": "Taiwanese locals use Google Maps heavily — filter/weight Traditional Chinese reviews over English reviews."
+        },
+        {
+          "name": "iFoodie 愛食記",
+          "weight": 8,
+          "domain": "ifoodie.tw",
+          "search_template": "site:ifoodie.tw \"{venue}\" {city}",
+          "role": "Taiwan's dedicated local food review & night-market discovery platform."
+        },
+        {
+          "name": "MICHELIN Guide Taiwan",
+          "weight": 8,
+          "michelin_csv": true,
+          "role": "Bib Gourmand street-food and night-market shortlist across Taipei, Taichung, Tainan, and Kaohsiung."
+        }
+      ],
+      "anti_hype_note": "Weight Traditional Chinese reviews and iFoodie over English travel blogs."
+    },
+    "china_hk": {
+      "country": "China / Hong Kong",
+      "local_lang": "zh",
+      "local_lang_name": "Chinese",
+      "cities": [
+        "hong kong", "macau", "shanghai", "beijing", "chengdu", "guangzhou",
+        "shenzhen", "hangzhou", "chongqing", "xi'an", "suzhou"
+      ],
+      "sources": [
+        {
+          "name": "Dianping 大眾點評",
+          "weight": 9.5,
+          "domain": "dianping.com",
+          "search_template": "\"{venue}\" {city} 大众点评 OR dianping",
+          "role": "Mainland China's dominant local review & Must-Eat List (必吃榜) platform."
+        },
+        {
+          "name": "OpenRice (Hong Kong / Macau)",
+          "weight": 8,
+          "domain": "openrice.com",
+          "search_template": "site:openrice.com \"{venue}\" {city}",
+          "role": "Primary local Cantonese/English review platform for Hong Kong and Macau."
+        },
+        {
+          "name": "MICHELIN Guide",
+          "weight": 8,
+          "michelin_csv": true,
+          "role": "Bib Gourmand and Stars across Hong Kong, Macau, Shanghai, Beijing, Chengdu, Guangzhou, and Hangzhou."
+        }
+      ],
+      "anti_hype_note": "Google Maps is sparse/tourist-skewed in Mainland China; prioritize Dianping/OpenRice and Chinese-language reviews."
+    },
+    "france": {
+      "country": "France",
+      "local_lang": "fr",
+      "local_lang_name": "French",
+      "cities": ["paris", "lyon", "marseille", "bordeaux", "nice", "strasbourg", "toulouse", "lille"],
+      "sources": [
+        {
+          "name": "Le Fooding",
+          "weight": 8.5,
+          "domain": "lefooding.com",
+          "search_template": "site:lefooding.com \"{venue}\" {city}",
+          "role": "France's tastemaker guide for contemporary bistros, wine bars, and neo-bistronomie."
+        },
+        {
+          "name": "MICHELIN Guide France",
+          "weight": 8.5,
+          "michelin_csv": true,
+          "role": "Bib Gourmand and Star benchmarks across France."
+        },
+        {
+          "name": "Google Maps (French-language weighted)",
+          "weight": 7,
+          "gmaps_local_lang": "fr",
+          "role": "Weight French-language reviews heavily; flag tourist traps near major monuments."
+        }
+      ],
+      "anti_hype_note": "Flag English-only tourist bistros near landmarks; corroborate with Le Fooding and French Google reviews."
+    },
+    "italy": {
+      "country": "Italy",
+      "local_lang": "it",
+      "local_lang_name": "Italian",
+      "cities": ["rome", "milan", "florence", "venice", "naples", "bologna", "turin", "palermo", "amalfi", "positano"],
+      "sources": [
+        {
+          "name": "Gambero Rosso / Osterie d'Italia (Slow Food)",
+          "weight": 8.5,
+          "domain": "gamberorosso.it",
+          "search_template": "\"{venue}\" {city} site:gamberorosso.it OR \"Osterie d'Italia\"",
+          "role": "Italy's authoritative local guides for trattorias, pizzerias, wine bars, and regional classics."
+        },
+        {
+          "name": "MICHELIN Guide Italy",
+          "weight": 8.5,
+          "michelin_csv": true,
+          "role": "Bib Gourmand and Stars across Italy."
+        },
+        {
+          "name": "Google Maps (Italian-language weighted)",
+          "weight": 7,
+          "gmaps_local_lang": "it",
+          "role": "Weight Italian-language reviews heavily; avoid English-only tourist traps near piazzas."
+        }
+      ],
+      "anti_hype_note": "Near major Italian landmarks, a 4.3★ filled with Italian reviews beats a 4.8★ English-only viral pasta spot."
+    },
+    "spain": {
+      "country": "Spain",
+      "local_lang": "es",
+      "local_lang_name": "Spanish",
+      "cities": ["madrid", "barcelona", "san sebastian", "donostia", "seville", "valencia", "bilbao", "malaga", "granada"],
+      "sources": [
+        {
+          "name": "Guía Repsol",
+          "weight": 8.5,
+          "domain": "guiarepsol.com",
+          "search_template": "site:guiarepsol.com \"{venue}\" {city}",
+          "role": "Spain's premier local guide (Soles & Soletes) for tapas bars, taverns, and fine dining."
+        },
+        {
+          "name": "MICHELIN Guide Spain",
+          "weight": 8.5,
+          "michelin_csv": true,
+          "role": "Bib Gourmand and Stars across Spain."
+        },
+        {
+          "name": "Google Maps (Spanish-language weighted)",
+          "weight": 7,
+          "gmaps_local_lang": "es",
+          "role": "Weight Spanish-language reviews heavily over English tourist reviews."
+        }
+      ],
+      "anti_hype_note": "Avoid Ramblas/Plaza Mayor English-only hype; cross-check Guía Repsol Soletes and Spanish reviews."
+    },
+    "us": {
+      "country": "United States",
+      "local_lang": "en",
+      "local_lang_name": "English",
+      "cities": [
+        "new york", "nyc", "manhattan", "brooklyn", "queens", "los angeles", "san francisco",
+        "chicago", "miami", "austin", "seattle", "boston", "washington dc", "las vegas", "steamboat"
+      ],
+      "sources": [
+        {
+          "name": "Google Maps (L60-day newest weighted)",
+          "weight": 8.5,
+          "gmaps_local_lang": "en",
+          "role": "Live ratings + L60-day newest-review audit to catch recent quality shifts."
+        },
+        {
+          "name": "MICHELIN Guide US",
+          "weight": 8,
+          "michelin_csv": true,
+          "role": "Stars, Bib Gourmand, and Selected restaurants where covered."
+        },
+        {
+          "name": "Local Food Press & Community (Infatuation / NYT / Reddit)",
+          "weight": 7.5,
+          "role": "Cross-check openings, reservations, and hype vs. reality."
+        }
+      ],
+      "anti_hype_note": "Cross-check viral social hype against L60-day newest Google reviews and personal Taste Fit."
+    }
+  },
+  "generic_international_fallback": {
+    "country": "International (Generic Fallback)",
+    "local_lang": "local",
+    "local_lang_name": "Local Language",
+    "sources": [
+      {
+        "name": "Local Country Food Guide / Native-Language Search",
+        "weight": 8.5,
+        "role": "Identify and search the country's dominant local review platform or native-language dining forums first."
+      },
+      {
+        "name": "MICHELIN Guide (if covered)",
+        "weight": 8,
+        "michelin_csv": true,
+        "role": "Check local MICHELIN CSV for Bib Gourmand and Star picks."
+      },
+      {
+        "name": "Google Maps (Local-language weighted)",
+        "weight": 7,
+        "gmaps_local_lang": "local",
+        "role": "Weight reviews written in the country's native language far above English-only tourist reviews."
+      }
+    ],
+    "anti_hype_note": "TripAdvisor and English-only IG hype alone never count; flag and score down tourist-skewed divergence."
+  }
+}

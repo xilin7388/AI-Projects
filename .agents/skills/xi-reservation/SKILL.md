@@ -78,7 +78,8 @@ Run these in parallel before (or alongside) browser fan-out:
    - Booking release cadence (e.g., *"30 days ahead at 10 AM ET"*) and walk-in policy (critical when prime-time is sold out).
 
 3. **Last-60-Day Google Maps Review & Rating Audit (`run_workflow`):**
-   Invoke `/xi-restaurant-scout`'s `scripts/review_audit_workflow.py` via `run_workflow` for the candidate venues (can run in parallel with Step 2, keeping total concurrent browser workers reasonable) to pull recent chronological **Newest** reviews beyond the 5-review anonymous cap:
+   - For **non-US cities**, first run `python3 <skills-root>/xi-restaurant-scout/scripts/local_guides.py resolve --city "<city>"` to load the country's weighted local review platforms (e.g., **Wongnai** for Thailand, **Foody/Riviu** for Vietnam, **Tabelog** for Japan) and pass its `local_lang` code into `review_audit_workflow.py` so native-language reviews are weighted over English tourist hype (flagging & scoring down hype divergence).
+   - Invoke `/xi-restaurant-scout`'s `scripts/review_audit_workflow.py` via `run_workflow` for the candidate venues (can run in parallel with Step 2, keeping total concurrent browser workers reasonable) to pull recent chronological **Newest** reviews beyond the 5-review anonymous cap:
    ```json
    {
      "venues": [

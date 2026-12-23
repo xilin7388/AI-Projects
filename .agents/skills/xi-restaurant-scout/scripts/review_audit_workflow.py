@@ -1,3 +1,4 @@
+# ruff: noqa: F821
 """
 Reusable 60-day (or N-day) Google Maps deep review audit workflow for `run_workflow`.
 
@@ -20,6 +21,7 @@ Expected `Args` dict:
     "days": 60,                   # optional, default 60
     "max_workers": 3,             # optional, clamped to 1..4 (avoid rate limits)
     "max_reviews_per_venue": 60,  # optional, scroll cap per venue
+    "local_lang": "th",           # optional ISO code/name for non-US language weighting
     "today": "YYYY-MM-DD"         # optional, defaults to current local date
   }
 """
@@ -36,6 +38,7 @@ days = int(args.get("days", 60))
 max_workers = max(1, min(4, int(args.get("max_workers", 3))))
 max_reviews = max(10, min(120, int(args.get("max_reviews_per_venue", 60))))
 today_str = args.get("today") or datetime.date.today().isoformat()
+local_lang = (args.get("local_lang") or "").strip() or None
 
 # Convert day window into human-readable Google Maps relative-date cutoff guidance
 approx_months = max(1, round(days / 30))
@@ -86,6 +89,11 @@ BATCH_SCHEMA = {
                     "top_praise": {"type": "array", "items": {"type": "string"}},
                     "top_complaints": {"type": "array", "items": {"type": "string"}},
                     "notable_dishes": {"type": "array", "items": {"type": "string"}},
+                    "local_lang_review_count": {"type": ["integer", "null"]},
+                    "local_lang_avg_stars": {"type": ["number", "null"]},
+                    "english_review_count": {"type": ["integer", "null"]},
+                    "english_avg_stars": {"type": ["number", "null"]},
+                    "local_signal_note": {"type": ["string", "null"]},
                     "notes": {"type": "string"},
                 },
                 "required": [
@@ -111,6 +119,10 @@ def build_batch_prompt(batch_idx, batch_venues):
     for i, v in enumerate(batch_venues, 1):
         lines.append(f"{i}. {v['name']} — {v['maps_url']}")
     venue_block = "\n".join(lines)
+    lang_instruction = ""
+    if local_lang and local_lang.lower() != "en":
+        lang_instruction = f"""
+8. LOCAL-LANGUAGE SPLIT (Target local_lang='{local_lang}'): For each in-window review, detect whether it was written in the local language '{local_lang}' (including reviews marked "Translated by Google" from that language) vs. English. Populate local_lang_review_count, local_lang_avg_stars, english_review_count, english_avg_stars, and a concise local_signal_note flagging if local reviews diverge from English tourist reviews."""
     return f"""Collect Google Maps reviews from the last {days} days (today is {today_str}) for these {len(batch_venues)} venue(s):
 
 {venue_block}
@@ -122,7 +134,7 @@ Instructions for EACH venue:
 4. Otherwise, scroll the reviews container until you hit reviews older than {days} days (cap at {max_reviews} reviews per venue). {cutoff_hint}
 5. Use JS DOM evaluation to extract each in-window review's star rating (1-5), relative date string, and snippet text. Compute exact window_review_count, window_avg_stars (rounded to 2 decimals), and star_counts (5 down to 1).
 6. Summarize 2-3 concise recurring praise points, 1-2 recurring complaints (especially recent quality/service drops), and 1-3 notable dishes mentioned in recent reviews.
-7. If a single venue fails to load or cannot be found, mark that venue status="not_found" or "error" and continue with the remaining venues so the batch still succeeds.
+7. If a single venue fails to load or cannot be found, mark that venue status="not_found" or "error" and continue with the remaining venues so the batch still succeeds.{lang_instruction}
 
 Call your finish tool with the structured JSON matching the schema."""
 
@@ -167,6 +179,34 @@ for br in batch_results:
             if (win_avg is not None and overall is not None)
             else None
         )
+
+        # Optional local-language weighting & anti-hype divergence detection
+        loc_cnt = item.get("local_lang_review_count")
+        loc_avg = item.get("local_lang_avg_stars")
+        eng_cnt = item.get("english_review_count")
+        eng_avg = item.get("english_avg_stars")
+        loc_share_pct = None
+        hype_flag = False
+        local_weighted = win_avg
+
+        if local_lang and local_lang.lower() != "en" and item["window_review_count"] > 0:
+            if loc_cnt is not None:
+                loc_share_pct = round(100.0 * loc_cnt / item["window_review_count"], 1)
+            penalty = 0.0
+            if loc_share_pct is not None and loc_share_pct < 20.0:
+                hype_flag = True
+                penalty += 0.35
+            if loc_avg is not None and eng_avg is not None and (eng_avg - loc_avg) >= 0.40:
+                hype_flag = True
+                penalty += min(0.60, (eng_avg - loc_avg) * 0.65)
+            if loc_avg is not None and eng_avg is not None:
+                base_w = 0.75 * loc_avg + 0.25 * eng_avg
+                local_weighted = round(max(1.0, base_w - penalty), 2)
+            elif loc_avg is not None:
+                local_weighted = round(max(1.0, loc_avg - penalty), 2)
+            elif win_avg is not None:
+                local_weighted = round(max(1.0, win_avg - penalty), 2)
+
         merged.append(
             {
                 "name": orig.get("name", item["name"]),
@@ -180,6 +220,15 @@ for br in batch_results:
                 "window_avg_stars": win_avg,
                 "delta_vs_overall": delta,
                 "low_sample": item["window_review_count"] < 5,
+                "local_lang": local_lang,
+                "local_lang_review_count": loc_cnt,
+                "local_lang_avg_stars": loc_avg,
+                "english_review_count": eng_cnt,
+                "english_avg_stars": eng_avg,
+                "local_review_share_pct": loc_share_pct,
+                "hype_divergence_flag": hype_flag,
+                "local_weighted_stars": local_weighted,
+                "local_signal_note": item.get("local_signal_note"),
                 "star_counts": item["star_counts"],
                 "top_praise": item["top_praise"],
                 "top_complaints": item["top_complaints"],
@@ -188,11 +237,15 @@ for br in batch_results:
             }
         )
 
-# Sort: valid ok venues first by window_avg_stars desc, then window_review_count desc
+# Sort: valid ok venues first by local_weighted_stars (if local_lang set) or window_avg_stars desc
 merged.sort(
     key=lambda x: (
         x["status"] != "ok",
-        -(x["window_avg_stars"] if x["window_avg_stars"] is not None else -1.0),
+        -(
+            (x["local_weighted_stars"] if local_lang and local_lang.lower() != "en" else x["window_avg_stars"])
+            if (x["local_weighted_stars"] is not None or x["window_avg_stars"] is not None)
+            else -1.0
+        ),
         -x["window_review_count"],
     )
 )
@@ -212,6 +265,7 @@ for m in merged:
 output = {
     "today": today_str,
     "window_days": days,
+    "local_lang": local_lang,
     "auth_limited": auth_limited_any,
     "venues_audited": ok_count,
     "venues_total": len(merged),
