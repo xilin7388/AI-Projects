@@ -15,11 +15,11 @@ Single unified skill covering **2D deterministic layouts** and **3D Nano Banana 
 | **"Bottom Card"** | `michelin_card` | 2D | Uncropped dish with floating cream tasting card at bottom |
 | **"Cover"** | `magazine_cover` | 2D | Hairline border, centered serif masthead, issue date, dish callout |
 | **"Single Polaroid"** | `polaroid_stamp` | 2D | Tilted white Polaroid (uncropped) over blurred macro backdrop |
-| **"Zoomed Out"** | `zoomed_out` | 2D | Full dish (~68–76% width) over warm alabaster `#F4F0EA` margin |
+| **"Zoomed Out"** | `zoomed_out` | 2D | Full dish (~68–76% width) on photo-matched margin (`auto` \| `warm` \| `dark`) |
 | **"3-Card Flight"** | `tasting_flight` | 2D | 3 staggered tilted Polaroids on warm cream linen (`#f3efe9`) |
 | **"4-Pic Grid"** | `grid_4` | 2D | Full-bleed 2×2 tasting menu with `18px` white separation bars |
 | **"6-Pic Recap"** | `recap_6` | 2D | Wide hero + 2×2 middle plates + wide banner (`16px` white bars) |
-| **"Studio Zoom Out"** ★ | `3d_zoom_out` | 3D | Reconstructed wider shot of the full dish resting on a clean warm table |
+| **"Studio Zoom Out"** ★ | `3d_zoom_out` | 3D | Reconstructed wider shot matching photo tones (`auto` \| `warm` \| `dark`) |
 | **"Pop-Out Polaroid"** | `3d_polaroid` | 3D | Dishes lift and break past white Polaroid frame edges |
 | **"Low Angle"** ★ | `3d_low_angle` | 3D | True `~10°–20°` tabletop camera reconstruction (never 2D stretch) |
 
@@ -56,6 +56,6 @@ python3 <SKILL_DIR>/scripts/food_poster.py \
 ---
 
 ## Mode 2: **3D** Renders (Nano Banana `image-generator`)
-- **"Studio Zoom Out" (`3d_zoom_out` — Favorite):** Reconstruct a wider, zoomed-out photographic shot of what the full dish/plate naturally looks like resting on a clean warm alabaster/linen table (`#F4F0EA`) with soft directional sunlight and natural contact shadow — **extending cropped plate rims/table space cleanly** with calm bottom space for optional labels (not a floating cut-out).
+- **"Studio Zoom Out" (`3d_zoom_out` — Favorite):** Reconstruct a wider, zoomed-out photographic shot of what the full dish/plate naturally looks like resting on a surface with natural contact shadow — **extending cropped plate rims/table space cleanly** (not a floating cut-out). Match the **original photo's own color tones & lighting by default (`auto`)**, and offer the user optional mood overrides: **`warm`** (bright warm cream/linen daytime setting) vs. **`dark`** (moody candlelit charcoal/walnut dinner setting).
 - **"Pop-Out Polaroid" (`3d_polaroid`):** Tilted white Polaroid frame(s) where the dish lifts cleanly over the inner frame edge with realistic drop shadow over a crisp full-bleed backdrop.
 - **"Low Angle" (`3d_low_angle` — Favorite):** Re-photograph the exact scene from a physical low tabletop camera height (`~10°–20°` grazing across the front board/table edge) via Nano Banana with real side walls, board thickness, dish height, and shallow bokeh.
