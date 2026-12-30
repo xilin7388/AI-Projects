@@ -1,6 +1,6 @@
 ---
 name: xi-food-studio
-description: Design and render 1080×1920 (9:16) Instagram Stories food & dining visuals in **2D** (uncropped parameterized posters, 3-card flight, 4-pic & 6-pic full-bleed grids) and **3D** (Floating Plate, Pop-Out Polaroid, Low Angle tabletop reconstruction). Every preset supports easy casual nicknames plus optional --restaurant, --date, --dish, and --rating labels, menu-grounded dish guessing, and strict glyph/frame QA.
+description: Design and render 1080×1920 (9:16) Instagram Stories food & dining visuals in **2D** (uncropped parameterized posters, 3-card flight, 4-pic & 6-pic full-bleed grids) and **3D** (Reconstructed Zoom Out, Pop-Out Polaroid, Low Angle tabletop reconstruction). Every preset supports easy casual nicknames plus optional --restaurant, --date, --dish, and --rating labels, menu-grounded dish guessing, and strict glyph/frame QA.
 ---
 
 # Xi Food Studio (`/xi-food-studio`) — 2D & 3D
@@ -19,7 +19,7 @@ Single unified skill covering **2D deterministic layouts** and **3D Nano Banana 
 | **"3-Card Flight"** | `tasting_flight` | 2D | 3 staggered tilted Polaroids on warm cream linen (`#f3efe9`) |
 | **"4-Pic Grid"** | `grid_4` | 2D | Full-bleed 2×2 tasting menu with `18px` white separation bars |
 | **"6-Pic Recap"** | `recap_6` | 2D | Wide hero + 2×2 middle plates + wide banner (`16px` white bars) |
-| **"Floating Plate"** ★ | `3d_plate` | 3D | Entire uncropped plate suspended above warm sunlit alabaster |
+| **"Studio Zoom Out"** ★ | `3d_zoom_out` | 3D | Reconstructed wider shot of the full dish resting on a clean warm table |
 | **"Pop-Out Polaroid"** | `3d_polaroid` | 3D | Dishes lift and break past white Polaroid frame edges |
 | **"Low Angle"** ★ | `3d_low_angle` | 3D | True `~10°–20°` tabletop camera reconstruction (never 2D stretch) |
 
@@ -56,6 +56,6 @@ python3 <SKILL_DIR>/scripts/food_poster.py \
 ---
 
 ## Mode 2: **3D** Renders (Nano Banana `image-generator`)
-- **"Floating Plate" (`3d_plate` — Favorite):** Entire uncropped plate suspended in subtle 3D perspective above warm alabaster paper (`#F4F0EA`) with soft directional gallery sunlight, deep diffused elevation shadow, and calm bottom space for optional labels.
+- **"Studio Zoom Out" (`3d_zoom_out` — Favorite):** Reconstruct a wider, zoomed-out photographic shot of what the full dish/plate naturally looks like resting on a clean warm alabaster/linen table (`#F4F0EA`) with soft directional sunlight and natural contact shadow — **extending cropped plate rims/table space cleanly** with calm bottom space for optional labels (not a floating cut-out).
 - **"Pop-Out Polaroid" (`3d_polaroid`):** Tilted white Polaroid frame(s) where the dish lifts cleanly over the inner frame edge with realistic drop shadow over a crisp full-bleed backdrop.
 - **"Low Angle" (`3d_low_angle` — Favorite):** Re-photograph the exact scene from a physical low tabletop camera height (`~10°–20°` grazing across the front board/table edge) via Nano Banana with real side walls, board thickness, dish height, and shallow bokeh.
