@@ -15,7 +15,6 @@ Single unified skill covering **2D deterministic layouts** and **3D Nano Banana 
 | **"Bottom Card"** | `michelin_card` | 2D | Uncropped dish with floating cream tasting card at bottom |
 | **"Cover"** | `magazine_cover` | 2D | Hairline border, centered serif masthead, issue date, dish callout |
 | **"Single Polaroid"** | `polaroid_stamp` | 2D | Tilted white Polaroid (uncropped) over blurred macro backdrop |
-| **"Zoomed Out"** | `zoomed_out` | 2D | Full dish (~68–76% width) on photo-matched margin (`auto` \| `warm` \| `dark`) |
 | **"3-Card Flight"** | `tasting_flight` | 2D | 3 staggered tilted Polaroids on linen (`6a` with title / `6b` no text) |
 | **"4-Pic Grid"** | `grid_4` | 2D | Full-bleed 2×2 tasting menu with `18px` white separation bars |
 | **"6-Pic Recap"** | `recap_6` | 2D | Wide hero + 2×2 middle plates + wide banner (`16px` white bars) |
