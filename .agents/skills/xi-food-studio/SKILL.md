@@ -24,6 +24,7 @@ Four templates (all text parameters optional — blank fields are cleanly omitte
 - `michelin_card` — Uncropped dish with sleek floating frosted-cream tasting card docked cleanly at the bottom.
 - `magazine_cover` — Editorial cover with thin hairline frame, centered serif masthead, issue date, bottom dish callout.
 - `polaroid_stamp` — Tilted gallery Polaroid (uncropped photo window) over blurred macro backdrop.
+- `zoomed_out` — Full uncropped dish/plate scaled down (~68–76% width) with generous warm alabaster/cream (`#F4F0EA`) studio breathing room on all 4 sides and calm bottom margin for optional text.
 
 ```bash
 python3 <SKILL_DIR>/scripts/food_poster.py \
@@ -47,6 +48,7 @@ python3 <SKILL_DIR>/scripts/food_poster.py \
 ## Mode 2: **3D** Subject-Lift & Pop-Out Effects (Nano Banana `image-generator`)
 Use when the user asks for a **3D version**, **hero element pop-out**, or **floating plate/dish** effect:
 1. **3D Hero Subject-Lift (`3d_hero`):** Extract the **main subject/element** of the photo (e.g., open caviar tin, plated scallop crudo, cocktail glass) and float it in dynamic 3D tilt over a softly blurred moody or sunlit studio backdrop with deep realistic elevation shadow, preserving exact food textures and zero invented text.
-2. **3D Floating Ceramic Plate (`3d_plate`):** Entire uncropped plate suspended above warm alabaster paper (`#F4F0EA`) with soft directional gallery sunlight and deep diffused elevation shadow.
+2. **3D Floating Ceramic Plate (`3d_plate` — Saved Favorite):** Entire uncropped plate suspended in subtle 3D perspective above warm alabaster paper (`#F4F0EA`) with soft directional gallery sunlight, deep diffused elevation shadow, and calm bottom space for optional labels.
 3. **3D Out-of-Bounds Polaroid Pop-Out (`3d_polaroid`):** Tilted white Polaroid frame where the top of the dish/subject lifts cleanly over the inner frame edge with natural shadow.
+4. **3D Tabletop Grazing Angle (`3d_tabletop_low` — Saved Favorite, Never 2D Stretch!):** Re-photograph the exact scene from a physical low tabletop camera angle (`~10°–20°` grazing across the front board/table edge) using `image-generator` (Nano Banana) — **NEVER** fake with ImageMagick `-distort Perspective`. Reveals real side geometry (cylindrical tin/glass walls, board thickness, sculpted dish height, natural parallax, and warm background bokeh) while preserving every original dish/prop.
 4. *(Optional)* Layer crisp `--restaurant` / `--date` / `--dish` text afterward using `food_poster.py` or ImageMagick.
