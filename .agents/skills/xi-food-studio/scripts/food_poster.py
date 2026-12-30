@@ -262,7 +262,7 @@ def main() -> int:
         "--fit",
         default="contain",
         choices=["contain", "cover"],
-        help="contain preserves 100% original frame (default); cover fills edge-to-edge",
+        help="contain preserves 100%% original frame (default); cover fills edge-to-edge",
     )
     ap.add_argument("--restaurant", default="", help="Optional restaurant name or poster title")
     ap.add_argument("--date", default="", help="Optional date label (e.g. 'DEC 26')")
